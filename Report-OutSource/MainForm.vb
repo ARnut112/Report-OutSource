@@ -63,30 +63,35 @@ Public Class MainForm
     e As DataGridViewCellEventArgs
 ) Handles dgvReports.CellClick
 
-        If e.RowIndex < 0 Then Return
+        If e.RowIndex < 0 OrElse e.RowIndex >= dgvReports.Rows.Count Then Return
 
         Dim selectedRow = dgvReports.Rows(e.RowIndex)
 
-        _selectedRepairReportId =
-        Convert.ToInt32(selectedRow.Cells("RepairReportId").Value)
+        Dim idValue = selectedRow.Cells("RepairReportId").Value
+        If idValue Is Nothing OrElse Convert.IsDBNull(idValue) Then Return
+        _selectedRepairReportId = Convert.ToInt32(idValue)
 
-        dtpReportDate.Value =
-        Convert.ToDateTime(selectedRow.Cells("ReportDate").Value)
+        Dim dateValue = selectedRow.Cells("ReportDate").Value
+        If dateValue IsNot Nothing AndAlso Not Convert.IsDBNull(dateValue) Then
+            dtpReportDate.Value = Convert.ToDateTime(dateValue)
+        End If
 
-        Dim timeValue As TimeSpan =
-        CType(selectedRow.Cells("ReportTime").Value, TimeSpan)
-        dtpReportTime.Value = Date.Today.Add(timeValue)
+        Dim rawTime = selectedRow.Cells("ReportTime").Value
+        If TypeOf rawTime Is TimeSpan Then
+            dtpReportTime.Value = Date.Today.Add(CType(rawTime, TimeSpan))
+        Else
+            dtpReportTime.Value = Date.Today
+        End If
 
-        txtDepartment.Text =
-        Convert.ToString(selectedRow.Cells("Department").Value)
-        txtMachine.Text =
-        Convert.ToString(selectedRow.Cells("Machine").Value)
-        txtSymptom.Text =
-        Convert.ToString(selectedRow.Cells("Symptom").Value)
-        nudDurationMinutes.Value =
-        Convert.ToDecimal(selectedRow.Cells("DurationMinutes").Value)
-        txtResolution.Text =
-        Convert.ToString(selectedRow.Cells("Resolution").Value)
+        txtDepartment.Text = Convert.ToString(selectedRow.Cells("Department").Value)
+        txtMachine.Text = Convert.ToString(selectedRow.Cells("Machine").Value)
+        txtSymptom.Text = Convert.ToString(selectedRow.Cells("Symptom").Value)
+
+        Dim durationValue = selectedRow.Cells("DurationMinutes").Value
+        Dim minutes As Decimal = If(durationValue Is Nothing OrElse Convert.IsDBNull(durationValue), 0D, Convert.ToDecimal(durationValue))
+        nudDurationMinutes.Value = Math.Clamp(minutes, nudDurationMinutes.Minimum, nudDurationMinutes.Maximum)
+
+        txtResolution.Text = Convert.ToString(selectedRow.Cells("Resolution").Value)
     End Sub
 
     Private Sub UpdateCurrentDateTime()
@@ -143,6 +148,11 @@ Public Class MainForm
         nudDurationMinutes.Minimum = 0
         nudDurationMinutes.Maximum = 1440
 
+        txtDepartment.MaxLength = 100
+        txtMachine.MaxLength = 100
+        txtSymptom.MaxLength = 1000
+        txtResolution.MaxLength = 1000
+
         dgvReports.ReadOnly = True
         dgvReports.SelectionMode = DataGridViewSelectionMode.FullRowSelect
         dgvReports.MultiSelect = False
@@ -178,6 +188,9 @@ Public Class MainForm
             SetColumnHeader("Symptom", "อาการ")
             SetColumnHeader("DurationMinutes", "เวลาที่ใช้ (นาที)")
             SetColumnHeader("Resolution", "วิธีแก้ไข")
+
+            _selectedRepairReportId = 0
+            dgvReports.ClearSelection()
 
         Catch ex As Exception
             MessageBox.Show(ex.Message, "โหลดข้อมูลไม่สำเร็จ",
@@ -235,6 +248,8 @@ Public Class MainForm
     End Sub
 
     Private Sub ClearInputs()
+        _selectedRepairReportId = 0
+        dgvReports.ClearSelection()
         dtpReportTime.Value = DateTime.Today
         txtDepartment.Clear()
         txtMachine.Clear()
@@ -245,15 +260,14 @@ Public Class MainForm
     End Sub
 
     Private Sub btnDelete_Click(sender As Object, e As EventArgs) Handles btnDelete.Click
-        If dgvReports.CurrentRow Is Nothing Then
-            MessageBox.Show("กรุณาเลือกรายการในตารางก่อน",
+        If _selectedRepairReportId <= 0 OrElse dgvReports.SelectedRows.Count = 0 Then
+            MessageBox.Show("กรุณาเลือกแถวที่ต้องการลบจากตารางก่อน",
                             "ยังไม่ได้เลือกรายการ",
                             MessageBoxButtons.OK, MessageBoxIcon.Warning)
             Return
         End If
 
-        Dim idValue As Object = dgvReports.CurrentRow.Cells("RepairReportId").Value
-        Dim repairReportId As Integer = Convert.ToInt32(idValue)
+        Dim repairReportId As Integer = _selectedRepairReportId
 
         Dim answer = MessageBox.Show(
             "ต้องการลบรายการที่เลือกหรือไม่?",
@@ -266,6 +280,7 @@ Public Class MainForm
         Try
             _repository.Delete(repairReportId)
             LoadReports()
+            ClearInputs()
 
             MessageBox.Show("ลบรายการเรียบร้อยแล้ว",
                             "สำเร็จ", MessageBoxButtons.OK, MessageBoxIcon.Information)

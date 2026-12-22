@@ -1,12 +1,17 @@
 ﻿Imports ClosedXML.Excel
 Imports System.Globalization
 Imports System.Collections.Generic
+Imports System.IO
 
 Public Class CsvExportService
 
     Public Sub ExportDailyReport(
         filePath As String,
         reports As IEnumerable(Of RepairReport))
+
+        If String.IsNullOrWhiteSpace(filePath) Then
+            Throw New ArgumentException("กรุณาระบุตำแหน่งไฟล์ที่ต้องการบันทึก", NameOf(filePath))
+        End If
 
         Try
             Using workbook As New XLWorkbook()
@@ -50,6 +55,8 @@ Public Class CsvExportService
 
                 If reports IsNot Nothing Then
                     For Each report As RepairReport In reports
+                        If report Is Nothing Then Continue For
+
                         sheet.Cell(row, 2).Value =
                             report.ReportDate.ToString(
                                 "d-MMM",
@@ -58,12 +65,12 @@ Public Class CsvExportService
                         sheet.Cell(row, 3).Value =
                             report.ReportTime.ToString("hh\:mm")
 
-                        sheet.Cell(row, 4).Value = report.Department
-                        sheet.Cell(row, 5).Value = report.Machine
-                        sheet.Cell(row, 6).Value = report.Symptom
+                        sheet.Cell(row, 4).Value = If(report.Department, String.Empty)
+                        sheet.Cell(row, 5).Value = If(report.Machine, String.Empty)
+                        sheet.Cell(row, 6).Value = If(report.Symptom, String.Empty)
                         sheet.Cell(row, 7).Value =
                             report.DurationMinutes.ToString() & " นาที"
-                        sheet.Cell(row, 8).Value = report.Resolution
+                        sheet.Cell(row, 8).Value = If(report.Resolution, String.Empty)
 
                         row += 1
                     Next
@@ -109,9 +116,13 @@ Public Class CsvExportService
                 workbook.SaveAs(filePath)
             End Using
 
+        Catch ex As IOException
+            Throw New ApplicationException(
+                "ไม่สามารถบันทึกไฟล์ได้ กรุณาปิดไฟล์ Excel ที่เปิดอยู่แล้วลองใหม่อีกครั้ง",
+                ex)
         Catch ex As Exception
             Throw New ApplicationException(
-        "รายละเอียดข้อผิดพลาด:" & Environment.NewLine & ex.ToString(),
+        "ส่งออกไฟล์ Excel ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
         ex)
         End Try
     End Sub

@@ -9,6 +9,10 @@ Public Class RepairReportRepository
             Throw New ArgumentNullException(NameOf(report), "ไม่พบข้อมูลรายการแจ้งซ่อม")
         End If
 
+        If report.RepairReportId <= 0 Then
+            Throw New ArgumentOutOfRangeException(NameOf(report), "รหัสรายการแจ้งซ่อมไม่ถูกต้อง")
+        End If
+
         Try
             Using connection As SqlConnection = DbConnection.CreateConnection()
                 Using command As New SqlCommand(
@@ -21,11 +25,11 @@ Public Class RepairReportRepository
 
                     command.Parameters.Add("@ReportDate", SqlDbType.Date).Value = report.ReportDate.Date
                     command.Parameters.Add("@ReportTime", SqlDbType.Time).Value = report.ReportTime
-                    command.Parameters.Add("@Department", SqlDbType.NVarChar, 100).Value = report.Department
-                    command.Parameters.Add("@Machine", SqlDbType.NVarChar, 100).Value = report.Machine
-                    command.Parameters.Add("@Symptom", SqlDbType.NVarChar, 1000).Value = report.Symptom
+                    command.Parameters.Add("@Department", SqlDbType.NVarChar, 100).Value = If(report.Department, String.Empty)
+                    command.Parameters.Add("@Machine", SqlDbType.NVarChar, 100).Value = If(report.Machine, String.Empty)
+                    command.Parameters.Add("@Symptom", SqlDbType.NVarChar, 1000).Value = If(report.Symptom, String.Empty)
                     command.Parameters.Add("@DurationMinutes", SqlDbType.Int).Value = report.DurationMinutes
-                    command.Parameters.Add("@Resolution", SqlDbType.NVarChar, 1000).Value = report.Resolution
+                    command.Parameters.Add("@Resolution", SqlDbType.NVarChar, 1000).Value = If(report.Resolution, String.Empty)
                     command.Parameters.Add("@RepairReportId", SqlDbType.Int).Value = report.RepairReportId
 
                     connection.Open()
@@ -59,16 +63,25 @@ Public Class RepairReportRepository
                     connection.Open()
 
                     Using reader As SqlDataReader = command.ExecuteReader()
+                        Dim idOrd As Integer = reader.GetOrdinal("RepairReportId")
+                        Dim dateOrd As Integer = reader.GetOrdinal("ReportDate")
+                        Dim timeOrd As Integer = reader.GetOrdinal("ReportTime")
+                        Dim deptOrd As Integer = reader.GetOrdinal("Department")
+                        Dim machineOrd As Integer = reader.GetOrdinal("Machine")
+                        Dim symptomOrd As Integer = reader.GetOrdinal("Symptom")
+                        Dim durationOrd As Integer = reader.GetOrdinal("DurationMinutes")
+                        Dim resolutionOrd As Integer = reader.GetOrdinal("Resolution")
+
                         While reader.Read()
                             reports.Add(New RepairReport With {
-                                .RepairReportId = reader.GetInt32(reader.GetOrdinal("RepairReportId")),
-                                .ReportDate = reader.GetDateTime(reader.GetOrdinal("ReportDate")),
-                                .ReportTime = CType(reader("ReportTime"), TimeSpan),
-                                .Department = reader("Department").ToString(),
-                                .Machine = reader("Machine").ToString(),
-                                .Symptom = reader("Symptom").ToString(),
-                                .DurationMinutes = reader.GetInt32(reader.GetOrdinal("DurationMinutes")),
-                                .Resolution = reader("Resolution").ToString()
+                                .RepairReportId = reader.GetInt32(idOrd),
+                                .ReportDate = reader.GetDateTime(dateOrd),
+                                .ReportTime = If(reader.IsDBNull(timeOrd), TimeSpan.Zero, reader.GetTimeSpan(timeOrd)),
+                                .Department = If(reader.IsDBNull(deptOrd), String.Empty, reader.GetString(deptOrd)),
+                                .Machine = If(reader.IsDBNull(machineOrd), String.Empty, reader.GetString(machineOrd)),
+                                .Symptom = If(reader.IsDBNull(symptomOrd), String.Empty, reader.GetString(symptomOrd)),
+                                .DurationMinutes = If(reader.IsDBNull(durationOrd), 0, reader.GetInt32(durationOrd)),
+                                .Resolution = If(reader.IsDBNull(resolutionOrd), String.Empty, reader.GetString(resolutionOrd))
                             })
                         End While
                     End Using
@@ -98,11 +111,11 @@ Public Class RepairReportRepository
 
                     command.Parameters.Add("@ReportDate", SqlDbType.Date).Value = report.ReportDate.Date
                     command.Parameters.Add("@ReportTime", SqlDbType.Time).Value = report.ReportTime
-                    command.Parameters.Add("@Department", SqlDbType.NVarChar, 100).Value = report.Department
-                    command.Parameters.Add("@Machine", SqlDbType.NVarChar, 100).Value = report.Machine
-                    command.Parameters.Add("@Symptom", SqlDbType.NVarChar, 1000).Value = report.Symptom
+                    command.Parameters.Add("@Department", SqlDbType.NVarChar, 100).Value = If(report.Department, String.Empty)
+                    command.Parameters.Add("@Machine", SqlDbType.NVarChar, 100).Value = If(report.Machine, String.Empty)
+                    command.Parameters.Add("@Symptom", SqlDbType.NVarChar, 1000).Value = If(report.Symptom, String.Empty)
                     command.Parameters.Add("@DurationMinutes", SqlDbType.Int).Value = report.DurationMinutes
-                    command.Parameters.Add("@Resolution", SqlDbType.NVarChar, 1000).Value = report.Resolution
+                    command.Parameters.Add("@Resolution", SqlDbType.NVarChar, 1000).Value = If(report.Resolution, String.Empty)
 
                     connection.Open()
                     command.ExecuteNonQuery()
