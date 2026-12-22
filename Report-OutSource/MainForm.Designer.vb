@@ -46,6 +46,8 @@ Partial Class MainForm
         Label1 = New Label()
         lblCurrentDateTime = New Label()
         btnEdit = New Button()
+        btnDatabaseSettings = New Button()
+        Label2 = New Label()
         CType(nudDurationMinutes, ComponentModel.ISupportInitialize).BeginInit()
         CType(dgvReports, ComponentModel.ISupportInitialize).BeginInit()
         SuspendLayout()
@@ -54,7 +56,7 @@ Partial Class MainForm
         ' 
         lblTitle.AutoSize = True
         lblTitle.Font = New Font("Segoe UI", 22F, FontStyle.Bold)
-        lblTitle.Location = New Point(16, 19)
+        lblTitle.Location = New Point(21, 9)
         lblTitle.Name = "lblTitle"
         lblTitle.Size = New Size(305, 41)
         lblTitle.TabIndex = 0
@@ -248,19 +250,19 @@ Partial Class MainForm
         ' Label1
         ' 
         Label1.AutoSize = True
-        Label1.Location = New Point(21, 60)
+        Label1.Location = New Point(27, 45)
         Label1.Name = "Label1"
-        Label1.Size = New Size(235, 15)
+        Label1.Size = New Size(271, 15)
         Label1.TabIndex = 21
-        Label1.Text = "***ก่อนกลับอย่าลืมปิดแอร์ ปิดไฟห้องน้ำ และตู้กดน้ำ"
+        Label1.Text = "หมายเหตุ : ก่อนกลับอย่าลืมปิดแอร์ ปิดไฟห้องน้ำ และตู้กดน้ำ"
         ' 
         ' lblCurrentDateTime
         ' 
         lblCurrentDateTime.AutoSize = True
-        lblCurrentDateTime.Font = New Font("Segoe UI", 12F)
-        lblCurrentDateTime.Location = New Point(609, 22)
+        lblCurrentDateTime.Font = New Font("Segoe UI", 12F, FontStyle.Bold)
+        lblCurrentDateTime.Location = New Point(597, 15)
         lblCurrentDateTime.Name = "lblCurrentDateTime"
-        lblCurrentDateTime.Size = New Size(111, 21)
+        lblCurrentDateTime.Size = New Size(128, 21)
         lblCurrentDateTime.TabIndex = 22
         lblCurrentDateTime.Text = "กำลังโหลดเวลา..."
         ' 
@@ -273,11 +275,34 @@ Partial Class MainForm
         btnEdit.Text = "แก้ไข"
         btnEdit.UseVisualStyleBackColor = True
         ' 
+        ' btnDatabaseSettings
+        ' 
+        btnDatabaseSettings.BackColor = SystemColors.ButtonHighlight
+        btnDatabaseSettings.Font = New Font("Segoe UI", 9F)
+        btnDatabaseSettings.ForeColor = Color.Black
+        btnDatabaseSettings.Location = New Point(800, 38)
+        btnDatabaseSettings.Name = "btnDatabaseSettings"
+        btnDatabaseSettings.Size = New Size(26, 23)
+        btnDatabaseSettings.TabIndex = 24
+        btnDatabaseSettings.Text = "⚙"
+        btnDatabaseSettings.UseVisualStyleBackColor = False
+        ' 
+        ' Label2
+        ' 
+        Label2.AutoSize = True
+        Label2.Location = New Point(668, 42)
+        Label2.Name = "Label2"
+        Label2.Size = New Size(132, 15)
+        Label2.TabIndex = 25
+        Label2.Text = "เชื่อมต่อฐานข้อมูลใหม่ --->"
+        ' 
         ' MainForm
         ' 
         AutoScaleDimensions = New SizeF(7F, 15F)
         AutoScaleMode = AutoScaleMode.Font
         ClientSize = New Size(850, 537)
+        Controls.Add(Label2)
+        Controls.Add(btnDatabaseSettings)
         Controls.Add(btnEdit)
         Controls.Add(lblCurrentDateTime)
         Controls.Add(Label1)
@@ -334,5 +359,7 @@ Partial Class MainForm
     Friend WithEvents Label1 As Label
     Friend WithEvents lblCurrentDateTime As Label
     Friend WithEvents btnEdit As Button
+    Friend WithEvents btnDatabaseSettings As Button
+    Friend WithEvents Label2 As Label
 
 End Class

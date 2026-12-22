@@ -1,0 +1,178 @@
+Public Class DatabaseSettingsForm
+
+    Private _loadedProtectedPasswordBase64 As String = String.Empty
+    Private _loadedUseWindowsAuth As Boolean = True
+
+    Private Sub DatabaseSettingsForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
+        lblSettingsPath.Text = "ไฟล์ตั้งค่า: " & DatabaseSettingsService.SettingsFilePath
+
+        Dim loadError As String = String.Empty
+        Dim settings As DatabaseSettings = DatabaseSettingsService.TryLoadSettings(loadError)
+
+        txtServer.Text = settings.Server
+        txtDatabase.Text = settings.DatabaseName
+        rbWindowsAuth.Checked = settings.UseWindowsAuth
+        rbSqlAuth.Checked = Not settings.UseWindowsAuth
+        txtUsername.Text = settings.Username
+        _loadedProtectedPasswordBase64 = settings.ProtectedPasswordBase64
+        _loadedUseWindowsAuth = settings.UseWindowsAuth
+
+        UpdateAuthControls()
+
+        If Not String.IsNullOrEmpty(loadError) Then
+            lblTestStatus.ForeColor = Color.DarkOrange
+            lblTestStatus.Text = loadError
+        ElseIf Not DatabaseSettingsService.HasSavedSettings() Then
+            lblTestStatus.ForeColor = Color.DimGray
+            lblTestStatus.Text = "ยังไม่มีไฟล์ตั้งค่า — แสดงค่าเริ่มต้นของระบบ"
+        ElseIf Not settings.UseWindowsAuth AndAlso Not String.IsNullOrEmpty(_loadedProtectedPasswordBase64) Then
+            lblTestStatus.ForeColor = Color.DimGray
+            lblTestStatus.Text = "มีรหัสผ่านที่บันทึกไว้แล้ว (เว้นว่างช่อง Password ได้หากไม่ต้องการเปลี่ยน)"
+        End If
+    End Sub
+
+    Private Sub rbWindowsAuth_CheckedChanged(sender As Object, e As EventArgs) Handles rbWindowsAuth.CheckedChanged
+        UpdateAuthControls()
+    End Sub
+
+    Private Sub rbSqlAuth_CheckedChanged(sender As Object, e As EventArgs) Handles rbSqlAuth.CheckedChanged
+        UpdateAuthControls()
+    End Sub
+
+    Private Sub UpdateAuthControls()
+        Dim useSqlAuth As Boolean = rbSqlAuth.Checked
+        txtUsername.Enabled = useSqlAuth
+        txtPassword.Enabled = useSqlAuth
+
+        If Not useSqlAuth Then
+            txtUsername.Clear()
+            txtPassword.Clear()
+        End If
+    End Sub
+
+    Private Function BuildSettingsFromInputs() As DatabaseSettings
+        Return New DatabaseSettings With {
+            .Server = txtServer.Text.Trim(),
+            .DatabaseName = txtDatabase.Text.Trim(),
+            .UseWindowsAuth = rbWindowsAuth.Checked,
+            .Username = If(rbSqlAuth.Checked, txtUsername.Text.Trim(), String.Empty),
+            .ProtectedPasswordBase64 = If(rbSqlAuth.Checked AndAlso Not _loadedUseWindowsAuth,
+                                          _loadedProtectedPasswordBase64,
+                                          String.Empty)
+        }
+    End Function
+
+    Private Function ResolvePasswordForAction() As String
+        If rbWindowsAuth.Checked Then
+            Return Nothing
+        End If
+
+        If Not String.IsNullOrEmpty(txtPassword.Text) Then
+            Return txtPassword.Text
+        End If
+
+        If Not _loadedUseWindowsAuth AndAlso Not String.IsNullOrEmpty(_loadedProtectedPasswordBase64) Then
+            Return DatabaseSettingsService.UnprotectPassword(_loadedProtectedPasswordBase64)
+        End If
+
+        Return String.Empty
+    End Function
+
+    Private Sub btnGenerateScript_Click(sender As Object, e As EventArgs) Handles btnGenerateScript.Click
+        Try
+            txtSqlScript.Text = DatabaseSettingsService.GenerateSetupScript(txtDatabase.Text)
+            lblTestStatus.ForeColor = Color.DarkGreen
+            lblTestStatus.Text = "สร้างสคริปต์ SQL เรียบร้อยแล้ว (สำหรับนำไปรันใน SSMS)"
+        Catch ex As Exception
+            MessageBox.Show(ex.Message,
+                            "ไม่สามารถสร้างสคริปต์ได้",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning)
+        End Try
+    End Sub
+
+    Private Sub btnCopyScript_Click(sender As Object, e As EventArgs) Handles btnCopyScript.Click
+        If String.IsNullOrWhiteSpace(txtSqlScript.Text) Then
+            MessageBox.Show("กรุณากด 'สร้างสคริปต์' ก่อนคัดลอก",
+                            "ยังไม่มีสคริปต์",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information)
+            Return
+        End If
+
+        Try
+            Clipboard.SetText(txtSqlScript.Text)
+            MessageBox.Show("คัดลอกสคริปต์ SQL ไปยังคลิปบอร์ดแล้ว สามารถนำไปวางและรันใน SSMS ได้เลย",
+                            "คัดลอกสำเร็จ",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information)
+        Catch ex As Exception
+            MessageBox.Show("ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้ กรุณาเลือกข้อความแล้วกด Ctrl+C",
+                            "คัดลอกไม่สำเร็จ",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning)
+        End Try
+    End Sub
+
+    Private Async Sub btnTestConnection_Click(sender As Object, e As EventArgs) Handles btnTestConnection.Click
+        btnTestConnection.Enabled = False
+        btnSave.Enabled = False
+        lblTestStatus.ForeColor = Color.DimGray
+        lblTestStatus.Text = "กำลังทดสอบการเชื่อมต่อ..."
+
+        Try
+            Dim settings As DatabaseSettings = BuildSettingsFromInputs()
+            Dim plainPassword As String = ResolvePasswordForAction()
+
+            Dim result = Await DatabaseSettingsService.TestConnectionAsync(settings, plainPassword)
+            If result.Success Then
+                lblTestStatus.ForeColor = Color.DarkGreen
+                lblTestStatus.Text = result.Message
+            Else
+                lblTestStatus.ForeColor = Color.Firebrick
+                lblTestStatus.Text = result.Message
+            End If
+
+        Catch ex As Exception
+            lblTestStatus.ForeColor = Color.Firebrick
+            lblTestStatus.Text = ex.Message
+        Finally
+            btnTestConnection.Enabled = True
+            btnSave.Enabled = True
+        End Try
+    End Sub
+
+    Private Sub btnSave_Click(sender As Object, e As EventArgs) Handles btnSave.Click
+        Try
+            Dim settings As DatabaseSettings = BuildSettingsFromInputs()
+            Dim plainPassword As String = ResolvePasswordForAction()
+
+            DatabaseSettingsService.SaveSettings(settings, plainPassword)
+            _loadedUseWindowsAuth = settings.UseWindowsAuth
+            _loadedProtectedPasswordBase64 = If(settings.UseWindowsAuth,
+                                                String.Empty,
+                                                DatabaseSettingsService.ProtectPassword(plainPassword))
+
+            MessageBox.Show("บันทึกการตั้งค่าฐานข้อมูลเรียบร้อยแล้ว โปรแกรมจะใช้ค่านี้สำหรับการเชื่อมต่อครั้งถัดไป",
+                            "บันทึกสำเร็จ",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information)
+
+            DialogResult = DialogResult.OK
+            Close()
+
+        Catch ex As Exception
+            MessageBox.Show(ex.Message,
+                            "บันทึกการตั้งค่าไม่สำเร็จ",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning)
+        End Try
+    End Sub
+
+    Private Sub btnCancel_Click(sender As Object, e As EventArgs) Handles btnCancel.Click
+        DialogResult = DialogResult.Cancel
+        Close()
+    End Sub
+
+End Class
+

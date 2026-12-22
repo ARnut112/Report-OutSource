@@ -247,6 +247,14 @@ Public Class MainForm
         ClearInputs()
     End Sub
 
+    Private Sub btnDatabaseSettings_Click(sender As Object, e As EventArgs) Handles btnDatabaseSettings.Click
+        Using settingsForm As New DatabaseSettingsForm()
+            If settingsForm.ShowDialog(Me) = DialogResult.OK Then
+                LoadReports()
+            End If
+        End Using
+    End Sub
+
     Private Sub ClearInputs()
         _selectedRepairReportId = 0
         dgvReports.ClearSelection()
@@ -291,4 +299,15 @@ Public Class MainForm
         End Try
     End Sub
 
+    Private Sub lblCurrentDateTime_Click(sender As Object, e As EventArgs) Handles lblCurrentDateTime.Click
+
+    End Sub
+
+    Private Sub Label2_Click(sender As Object, e As EventArgs) Handles Label2.Click
+
+    End Sub
+
+    Private Sub Label1_Click(sender As Object, e As EventArgs) Handles Label1.Click
+
+    End Sub
 End Class
