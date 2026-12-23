@@ -3,9 +3,90 @@
 Public Class MainForm
 
     Private ReadOnly _repository As New RepairReportRepository()
+    Private ReadOnly _masterDataRepository As New MasterDataRepository()
     Private ReadOnly _csvExportService As New CsvExportService()
     Private ReadOnly _clockTimer As New System.Windows.Forms.Timer()
     Private _selectedRepairReportId As Integer = 0
+    Private _machinesByDepartment As New Dictionary(Of String, List(Of String))(StringComparer.OrdinalIgnoreCase)
+    Private _isUpdatingDropdowns As Boolean = False
+
+    Private Sub LoadCustomDropdowns()
+        Dim departments As New List(Of String)()
+        Dim machinesMap As New Dictionary(Of String, List(Of String))(StringComparer.OrdinalIgnoreCase)
+
+        Try
+            departments = _masterDataRepository.GetDepartments()
+            machinesMap = _masterDataRepository.GetAllMachinesByDepartment()
+        Catch ex As Exception
+            ' หากยังไม่ได้สร้างตาราง dbo.Departments / dbo.Machines ให้คงค่าว่างและอนุญาตให้พิมพ์เองได้
+        End Try
+
+        _machinesByDepartment = machinesMap
+
+        Dim currentDept As String = cmbDepartment.Text
+        Dim currentMachine As String = cmbMachine.Text
+        Dim currentStatus As String = GetSelectedStatus()
+
+        _isUpdatingDropdowns = True
+        Try
+            cmbDepartment.BeginUpdate()
+            cmbDepartment.Items.Clear()
+            For Each dept In departments
+                cmbDepartment.Items.Add(dept)
+            Next
+            cmbDepartment.Text = currentDept
+            cmbDepartment.EndUpdate()
+
+            cmbStatus.BeginUpdate()
+            cmbStatus.Items.Clear()
+            For Each statusName In _masterDataRepository.GetStatuses()
+                cmbStatus.Items.Add(statusName)
+            Next
+            SetSelectedStatus(currentStatus)
+            cmbStatus.EndUpdate()
+        Finally
+            _isUpdatingDropdowns = False
+        End Try
+
+        RefreshMachinesForDepartment(currentDept, currentMachine)
+    End Sub
+
+    Private Sub RefreshMachinesForDepartment(department As String, Optional preserveMachineText As String = Nothing)
+        Dim deptKey As String = If(department, String.Empty).Trim()
+        Dim targetList As List(Of String) = Nothing
+
+        If Not String.IsNullOrEmpty(deptKey) Then
+            _machinesByDepartment.TryGetValue(deptKey, targetList)
+        End If
+
+        cmbMachine.BeginUpdate()
+        Try
+            cmbMachine.Items.Clear()
+            If targetList IsNot Nothing Then
+                For Each machine In targetList
+                    cmbMachine.Items.Add(machine)
+                Next
+            End If
+
+            If preserveMachineText IsNot Nothing Then
+                cmbMachine.Text = preserveMachineText
+            Else
+                cmbMachine.Text = String.Empty
+            End If
+        Finally
+            cmbMachine.EndUpdate()
+        End Try
+    End Sub
+
+    Private Sub cmbDepartment_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbDepartment.SelectedIndexChanged
+        If _isUpdatingDropdowns Then Return
+        RefreshMachinesForDepartment(cmbDepartment.Text)
+    End Sub
+
+    Private Sub cmbDepartment_TextChanged(sender As Object, e As EventArgs) Handles cmbDepartment.TextChanged
+        If _isUpdatingDropdowns Then Return
+        RefreshMachinesForDepartment(cmbDepartment.Text, cmbMachine.Text)
+    End Sub
 
     Private Function GetSelectedStatus() As String
         If cmbStatus.SelectedItem IsNot Nothing Then
@@ -33,8 +114,8 @@ Public Class MainForm
             Return
         End If
 
-        If String.IsNullOrWhiteSpace(txtDepartment.Text) OrElse
-       String.IsNullOrWhiteSpace(txtMachine.Text) OrElse
+        If String.IsNullOrWhiteSpace(cmbDepartment.Text) OrElse
+       String.IsNullOrWhiteSpace(cmbMachine.Text) OrElse
        String.IsNullOrWhiteSpace(txtSymptom.Text) OrElse
        String.IsNullOrWhiteSpace(txtResolution.Text) Then
 
@@ -50,8 +131,8 @@ Public Class MainForm
             .RepairReportId = _selectedRepairReportId,
             .ReportDate = dtpReportDate.Value.Date,
             .ReportTime = dtpReportTime.Value.TimeOfDay,
-            .Department = txtDepartment.Text.Trim(),
-            .Machine = txtMachine.Text.Trim(),
+            .Department = cmbDepartment.Text.Trim(),
+            .Machine = cmbMachine.Text.Trim(),
             .Symptom = txtSymptom.Text.Trim(),
             .DurationMinutes = CInt(nudDurationMinutes.Value),
             .Resolution = txtResolution.Text.Trim(),
@@ -101,8 +182,16 @@ Public Class MainForm
             dtpReportTime.Value = Date.Today
         End If
 
-        txtDepartment.Text = Convert.ToString(selectedRow.Cells("Department").Value)
-        txtMachine.Text = Convert.ToString(selectedRow.Cells("Machine").Value)
+        Dim selectedDept As String = Convert.ToString(selectedRow.Cells("Department").Value)
+        Dim selectedMachine As String = Convert.ToString(selectedRow.Cells("Machine").Value)
+
+        _isUpdatingDropdowns = True
+        Try
+            cmbDepartment.Text = selectedDept
+        Finally
+            _isUpdatingDropdowns = False
+        End Try
+        RefreshMachinesForDepartment(selectedDept, selectedMachine)
         txtSymptom.Text = Convert.ToString(selectedRow.Cells("Symptom").Value)
 
         Dim durationValue = selectedRow.Cells("DurationMinutes").Value
@@ -170,8 +259,8 @@ Public Class MainForm
         nudDurationMinutes.Minimum = 0
         nudDurationMinutes.Maximum = 1440
 
-        txtDepartment.MaxLength = 100
-        txtMachine.MaxLength = 100
+        cmbDepartment.MaxLength = 100
+        cmbMachine.MaxLength = 100
         txtSymptom.MaxLength = 1000
         txtResolution.MaxLength = 1000
 
@@ -189,6 +278,7 @@ Public Class MainForm
                                      End Sub
         _clockTimer.Start()
 
+        LoadCustomDropdowns()
         SetSelectedStatus("รับแจ้ง")
         LoadReports()
 
@@ -229,8 +319,8 @@ Public Class MainForm
     End Sub
 
     Private Sub btnSave_Click(sender As Object, e As EventArgs) Handles btnSave.Click
-        If String.IsNullOrWhiteSpace(txtDepartment.Text) OrElse
-           String.IsNullOrWhiteSpace(txtMachine.Text) OrElse
+        If String.IsNullOrWhiteSpace(cmbDepartment.Text) OrElse
+           String.IsNullOrWhiteSpace(cmbMachine.Text) OrElse
            String.IsNullOrWhiteSpace(txtSymptom.Text) OrElse
            String.IsNullOrWhiteSpace(txtResolution.Text) Then
 
@@ -243,8 +333,8 @@ Public Class MainForm
             Dim report As New RepairReport With {
                 .ReportDate = dtpReportDate.Value.Date,
                 .ReportTime = dtpReportTime.Value.TimeOfDay,
-                .Department = txtDepartment.Text.Trim(),
-                .Machine = txtMachine.Text.Trim(),
+                .Department = cmbDepartment.Text.Trim(),
+                .Machine = cmbMachine.Text.Trim(),
                 .Symptom = txtSymptom.Text.Trim(),
                 .DurationMinutes = CInt(nudDurationMinutes.Value),
                 .Resolution = txtResolution.Text.Trim(),
@@ -265,6 +355,7 @@ Public Class MainForm
     End Sub
 
     Private Sub btnLoad_Click(sender As Object, e As EventArgs) Handles btnLoad.Click
+        LoadCustomDropdowns()
         LoadReports()
     End Sub
 
@@ -272,25 +363,63 @@ Public Class MainForm
         ClearInputs()
     End Sub
 
-    Private Sub btnDatabaseSettings_Click(sender As Object, e As EventArgs) Handles btnDatabaseSettings.Click
+    Private Sub mnuExportExcel_Click(sender As Object, e As EventArgs) Handles mnuExportExcel.Click
+        btnExportCsv.PerformClick()
+    End Sub
+
+    Private Sub mnuExit_Click(sender As Object, e As EventArgs) Handles mnuExit.Click
+        Close()
+    End Sub
+
+    Private Sub mnuDatabaseSettings_Click(sender As Object, e As EventArgs) Handles mnuDatabaseSettings.Click
         Using settingsForm As New DatabaseSettingsForm()
             If settingsForm.ShowDialog(Me) = DialogResult.OK Then
+                LoadCustomDropdowns()
                 LoadReports()
             End If
         End Using
+    End Sub
+
+    Private Sub mnuManageDepartmentsMachines_Click(sender As Object, e As EventArgs) Handles mnuManageDepartmentsMachines.Click
+        Using masterDataForm As New MasterDataForm()
+            masterDataForm.ShowDialog(Me)
+            If masterDataForm.DataChanged Then
+                LoadCustomDropdowns()
+            End If
+        End Using
+    End Sub
+
+    Private Sub mnuUsageGuide_Click(sender As Object, e As EventArgs) Handles mnuUsageGuide.Click
+        MessageBox.Show(
+            "1. ไปที่เมนู 'ตั้งค่า' → 'ตั้งค่าการเชื่อมต่อฐานข้อมูล...' เพื่อกำหนด SQL Server และสร้างสคริปต์ตารางสำหรับรันใน SSMS" & Environment.NewLine &
+            "2. ไปที่เมนู 'ข้อมูลหลัก' → 'จัดการแผนก / เครื่อง...' เพื่อเพิ่มรายชื่อแผนกและเครื่องแยกตามแต่ละแผนก" & Environment.NewLine &
+            "3. ในหน้าหลัก เลือกแผนกเพื่อกรองรายการเครื่อง เลือกสถานะ แล้วกด 'บันทึกรายการ'" & Environment.NewLine &
+            "4. ไปที่เมนู 'ไฟล์' → 'ส่งออกรายงาน Excel (.xlsx)' เพื่อบันทึกรายงานประจำวัน",
+            "วิธีตั้งค่าและใช้งานเบื้องต้น",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information)
+    End Sub
+
+    Private Sub mnuAbout_Click(sender As Object, e As EventArgs) Handles mnuAbout.Click
+        MessageBox.Show(
+            "ระบบบันทึกรายงานแจ้งซ่อม (Report-OutSource)" & Environment.NewLine &
+            "รองรับ SQL Server (Microsoft.Data.SqlClient) และการส่งออกไฟล์ Excel (.xlsx)",
+            "เกี่ยวกับโปรแกรม",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information)
     End Sub
 
     Private Sub ClearInputs()
         _selectedRepairReportId = 0
         dgvReports.ClearSelection()
         dtpReportTime.Value = DateTime.Today
-        txtDepartment.Clear()
-        txtMachine.Clear()
+        cmbDepartment.Text = String.Empty
+        cmbMachine.Text = String.Empty
         txtSymptom.Clear()
         nudDurationMinutes.Value = 0
         txtResolution.Clear()
         SetSelectedStatus("รับแจ้ง")
-        txtDepartment.Focus()
+        cmbDepartment.Focus()
     End Sub
 
     Private Sub btnDelete_Click(sender As Object, e As EventArgs) Handles btnDelete.Click
@@ -326,10 +455,6 @@ Public Class MainForm
     End Sub
 
     Private Sub lblCurrentDateTime_Click(sender As Object, e As EventArgs) Handles lblCurrentDateTime.Click
-
-    End Sub
-
-    Private Sub Label2_Click(sender As Object, e As EventArgs) Handles Label2.Click
 
     End Sub
 
