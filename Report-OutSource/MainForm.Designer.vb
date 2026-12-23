@@ -48,6 +48,8 @@ Partial Class MainForm
         btnEdit = New Button()
         btnDatabaseSettings = New Button()
         Label2 = New Label()
+        Label3 = New Label()
+        cmbStatus = New ComboBox()
         CType(nudDurationMinutes, ComponentModel.ISupportInitialize).BeginInit()
         CType(dgvReports, ComponentModel.ISupportInitialize).BeginInit()
         SuspendLayout()
@@ -55,7 +57,7 @@ Partial Class MainForm
         ' lblTitle
         ' 
         lblTitle.AutoSize = True
-        lblTitle.Font = New Font("Segoe UI", 22F, FontStyle.Bold)
+        lblTitle.Font = New Font("Segoe UI", 22.0F, FontStyle.Bold)
         lblTitle.Location = New Point(21, 9)
         lblTitle.Name = "lblTitle"
         lblTitle.Size = New Size(305, 41)
@@ -65,7 +67,7 @@ Partial Class MainForm
         ' lblDate
         ' 
         lblDate.AutoSize = True
-        lblDate.Location = New Point(21, 92)
+        lblDate.Location = New Point(26, 94)
         lblDate.Name = "lblDate"
         lblDate.Size = New Size(26, 15)
         lblDate.TabIndex = 1
@@ -74,15 +76,15 @@ Partial Class MainForm
         ' dtpReportDate
         ' 
         dtpReportDate.Format = DateTimePickerFormat.Short
-        dtpReportDate.Location = New Point(21, 110)
+        dtpReportDate.Location = New Point(27, 110)
         dtpReportDate.Name = "dtpReportDate"
-        dtpReportDate.Size = New Size(177, 23)
+        dtpReportDate.Size = New Size(109, 23)
         dtpReportDate.TabIndex = 2
         ' 
         ' lblTime
         ' 
         lblTime.AutoSize = True
-        lblTime.Location = New Point(232, 92)
+        lblTime.Location = New Point(162, 93)
         lblTime.Name = "lblTime"
         lblTime.Size = New Size(26, 15)
         lblTime.TabIndex = 3
@@ -91,10 +93,10 @@ Partial Class MainForm
         ' dtpReportTime
         ' 
         dtpReportTime.Format = DateTimePickerFormat.Time
-        dtpReportTime.Location = New Point(232, 110)
+        dtpReportTime.Location = New Point(162, 111)
         dtpReportTime.Name = "dtpReportTime"
         dtpReportTime.ShowUpDown = True
-        dtpReportTime.Size = New Size(177, 23)
+        dtpReportTime.Size = New Size(113, 23)
         dtpReportTime.TabIndex = 4
         ' 
         ' lblDepartment
@@ -259,7 +261,7 @@ Partial Class MainForm
         ' lblCurrentDateTime
         ' 
         lblCurrentDateTime.AutoSize = True
-        lblCurrentDateTime.Font = New Font("Segoe UI", 12F, FontStyle.Bold)
+        lblCurrentDateTime.Font = New Font("Segoe UI", 12.0F, FontStyle.Bold)
         lblCurrentDateTime.Location = New Point(597, 15)
         lblCurrentDateTime.Name = "lblCurrentDateTime"
         lblCurrentDateTime.Size = New Size(128, 21)
@@ -278,7 +280,7 @@ Partial Class MainForm
         ' btnDatabaseSettings
         ' 
         btnDatabaseSettings.BackColor = SystemColors.ButtonHighlight
-        btnDatabaseSettings.Font = New Font("Segoe UI", 9F)
+        btnDatabaseSettings.Font = New Font("Segoe UI", 9.0F)
         btnDatabaseSettings.ForeColor = Color.Black
         btnDatabaseSettings.Location = New Point(800, 38)
         btnDatabaseSettings.Name = "btnDatabaseSettings"
@@ -296,11 +298,32 @@ Partial Class MainForm
         Label2.TabIndex = 25
         Label2.Text = "เชื่อมต่อฐานข้อมูลใหม่ --->"
         ' 
+        ' Label3
+        ' 
+        Label3.AutoSize = True
+        Label3.Location = New Point(300, 93)
+        Label3.Name = "Label3"
+        Label3.Size = New Size(36, 15)
+        Label3.TabIndex = 26
+        Label3.Text = "สถานะ"
+        ' 
+        ' cmbStatus
+        ' 
+        cmbStatus.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbStatus.FormattingEnabled = True
+        cmbStatus.Items.AddRange(New Object() {"รับแจ้ง", "ตรวจสอบ", "รอซ่อม", "กำลังซ่อม", "เสร็จสิ้น"})
+        cmbStatus.Location = New Point(300, 111)
+        cmbStatus.Name = "cmbStatus"
+        cmbStatus.Size = New Size(109, 23)
+        cmbStatus.TabIndex = 27
+        ' 
         ' MainForm
         ' 
-        AutoScaleDimensions = New SizeF(7F, 15F)
+        AutoScaleDimensions = New SizeF(7.0F, 15.0F)
         AutoScaleMode = AutoScaleMode.Font
         ClientSize = New Size(850, 537)
+        Controls.Add(cmbStatus)
+        Controls.Add(Label3)
         Controls.Add(Label2)
         Controls.Add(btnDatabaseSettings)
         Controls.Add(btnEdit)
@@ -361,5 +384,7 @@ Partial Class MainForm
     Friend WithEvents btnEdit As Button
     Friend WithEvents btnDatabaseSettings As Button
     Friend WithEvents Label2 As Label
+    Friend WithEvents Label3 As Label
+    Friend WithEvents cmbStatus As ComboBox
 
 End Class

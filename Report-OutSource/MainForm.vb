@@ -7,6 +7,23 @@ Public Class MainForm
     Private ReadOnly _clockTimer As New System.Windows.Forms.Timer()
     Private _selectedRepairReportId As Integer = 0
 
+    Private Function GetSelectedStatus() As String
+        If cmbStatus.SelectedItem IsNot Nothing Then
+            Return cmbStatus.SelectedItem.ToString()
+        End If
+        Return "รับแจ้ง"
+    End Function
+
+    Private Sub SetSelectedStatus(status As String)
+        Dim target As String = If(String.IsNullOrWhiteSpace(status), "รับแจ้ง", status.Trim())
+        Dim index As Integer = cmbStatus.Items.IndexOf(target)
+        If index >= 0 Then
+            cmbStatus.SelectedIndex = index
+        ElseIf cmbStatus.Items.Count > 0 Then
+            cmbStatus.SelectedIndex = 0
+        End If
+    End Sub
+
     Private Sub btnEdit_Click(sender As Object, e As EventArgs) Handles btnEdit.Click
         If _selectedRepairReportId <= 0 Then
             MessageBox.Show("กรุณาเลือกแถวที่ต้องการแก้ไขจากตารางก่อน",
@@ -37,7 +54,8 @@ Public Class MainForm
             .Machine = txtMachine.Text.Trim(),
             .Symptom = txtSymptom.Text.Trim(),
             .DurationMinutes = CInt(nudDurationMinutes.Value),
-            .Resolution = txtResolution.Text.Trim()
+            .Resolution = txtResolution.Text.Trim(),
+            .Status = GetSelectedStatus()
         }
 
             _repository.Update(report)
@@ -92,6 +110,10 @@ Public Class MainForm
         nudDurationMinutes.Value = Math.Clamp(minutes, nudDurationMinutes.Minimum, nudDurationMinutes.Maximum)
 
         txtResolution.Text = Convert.ToString(selectedRow.Cells("Resolution").Value)
+
+        If dgvReports.Columns.Contains("Status") Then
+            SetSelectedStatus(Convert.ToString(selectedRow.Cells("Status").Value))
+        End If
     End Sub
 
     Private Sub UpdateCurrentDateTime()
@@ -167,6 +189,7 @@ Public Class MainForm
                                      End Sub
         _clockTimer.Start()
 
+        SetSelectedStatus("รับแจ้ง")
         LoadReports()
 
     End Sub
@@ -188,6 +211,7 @@ Public Class MainForm
             SetColumnHeader("Symptom", "อาการ")
             SetColumnHeader("DurationMinutes", "เวลาที่ใช้ (นาที)")
             SetColumnHeader("Resolution", "วิธีแก้ไข")
+            SetColumnHeader("Status", "สถานะ")
 
             _selectedRepairReportId = 0
             dgvReports.ClearSelection()
@@ -223,7 +247,8 @@ Public Class MainForm
                 .Machine = txtMachine.Text.Trim(),
                 .Symptom = txtSymptom.Text.Trim(),
                 .DurationMinutes = CInt(nudDurationMinutes.Value),
-                .Resolution = txtResolution.Text.Trim()
+                .Resolution = txtResolution.Text.Trim(),
+                .Status = GetSelectedStatus()
             }
 
             _repository.Add(report)
@@ -264,6 +289,7 @@ Public Class MainForm
         txtSymptom.Clear()
         nudDurationMinutes.Value = 0
         txtResolution.Clear()
+        SetSelectedStatus("รับแจ้ง")
         txtDepartment.Focus()
     End Sub
 
@@ -308,6 +334,10 @@ Public Class MainForm
     End Sub
 
     Private Sub Label1_Click(sender As Object, e As EventArgs) Handles Label1.Click
+
+    End Sub
+
+    Private Sub lblDate_Click(sender As Object, e As EventArgs) Handles lblDate.Click
 
     End Sub
 End Class

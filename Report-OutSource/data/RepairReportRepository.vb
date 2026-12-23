@@ -20,7 +20,7 @@ Public Class RepairReportRepository
                 "ReportDate = @ReportDate, ReportTime = @ReportTime, " &
                 "Department = @Department, Machine = @Machine, " &
                 "Symptom = @Symptom, DurationMinutes = @DurationMinutes, " &
-                "Resolution = @Resolution " &
+                "Resolution = @Resolution, Status = @Status " &
                 "WHERE RepairReportId = @RepairReportId;", connection)
 
                     command.Parameters.Add("@ReportDate", SqlDbType.Date).Value = report.ReportDate.Date
@@ -30,6 +30,7 @@ Public Class RepairReportRepository
                     command.Parameters.Add("@Symptom", SqlDbType.NVarChar, 1000).Value = If(report.Symptom, String.Empty)
                     command.Parameters.Add("@DurationMinutes", SqlDbType.Int).Value = report.DurationMinutes
                     command.Parameters.Add("@Resolution", SqlDbType.NVarChar, 1000).Value = If(report.Resolution, String.Empty)
+                    command.Parameters.Add("@Status", SqlDbType.NVarChar, 50).Value = If(String.IsNullOrWhiteSpace(report.Status), "รับแจ้ง", report.Status.Trim())
                     command.Parameters.Add("@RepairReportId", SqlDbType.Int).Value = report.RepairReportId
 
                     connection.Open()
@@ -54,7 +55,7 @@ Public Class RepairReportRepository
             Using connection As SqlConnection = DbConnection.CreateConnection()
                 Using command As New SqlCommand(
                     "SELECT RepairReportId, ReportDate, ReportTime, Department, Machine, " &
-                    "Symptom, DurationMinutes, Resolution " &
+                    "Symptom, DurationMinutes, Resolution, Status " &
                     "FROM dbo.RepairReports " &
                     "WHERE ReportDate = @ReportDate " &
                     "ORDER BY ReportTime, RepairReportId;", connection)
@@ -71,6 +72,7 @@ Public Class RepairReportRepository
                         Dim symptomOrd As Integer = reader.GetOrdinal("Symptom")
                         Dim durationOrd As Integer = reader.GetOrdinal("DurationMinutes")
                         Dim resolutionOrd As Integer = reader.GetOrdinal("Resolution")
+                        Dim statusOrd As Integer = reader.GetOrdinal("Status")
 
                         While reader.Read()
                             reports.Add(New RepairReport With {
@@ -81,7 +83,8 @@ Public Class RepairReportRepository
                                 .Machine = If(reader.IsDBNull(machineOrd), String.Empty, reader.GetString(machineOrd)),
                                 .Symptom = If(reader.IsDBNull(symptomOrd), String.Empty, reader.GetString(symptomOrd)),
                                 .DurationMinutes = If(reader.IsDBNull(durationOrd), 0, reader.GetInt32(durationOrd)),
-                                .Resolution = If(reader.IsDBNull(resolutionOrd), String.Empty, reader.GetString(resolutionOrd))
+                                .Resolution = If(reader.IsDBNull(resolutionOrd), String.Empty, reader.GetString(resolutionOrd)),
+                                .Status = If(reader.IsDBNull(statusOrd), "รับแจ้ง", reader.GetString(statusOrd))
                             })
                         End While
                     End Using
@@ -105,8 +108,8 @@ Public Class RepairReportRepository
             Using connection As SqlConnection = DbConnection.CreateConnection()
                 Using command As New SqlCommand(
                     "INSERT INTO dbo.RepairReports " &
-                    "(ReportDate, ReportTime, Department, Machine, Symptom, DurationMinutes, Resolution) " &
-                    "VALUES (@ReportDate, @ReportTime, @Department, @Machine, @Symptom, @DurationMinutes, @Resolution);",
+                    "(ReportDate, ReportTime, Department, Machine, Symptom, DurationMinutes, Resolution, Status) " &
+                    "VALUES (@ReportDate, @ReportTime, @Department, @Machine, @Symptom, @DurationMinutes, @Resolution, @Status);",
                     connection)
 
                     command.Parameters.Add("@ReportDate", SqlDbType.Date).Value = report.ReportDate.Date
@@ -116,6 +119,7 @@ Public Class RepairReportRepository
                     command.Parameters.Add("@Symptom", SqlDbType.NVarChar, 1000).Value = If(report.Symptom, String.Empty)
                     command.Parameters.Add("@DurationMinutes", SqlDbType.Int).Value = report.DurationMinutes
                     command.Parameters.Add("@Resolution", SqlDbType.NVarChar, 1000).Value = If(report.Resolution, String.Empty)
+                    command.Parameters.Add("@Status", SqlDbType.NVarChar, 50).Value = If(String.IsNullOrWhiteSpace(report.Status), "รับแจ้ง", report.Status.Trim())
 
                     connection.Open()
                     command.ExecuteNonQuery()
