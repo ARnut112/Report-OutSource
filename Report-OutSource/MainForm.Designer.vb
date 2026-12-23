@@ -25,10 +25,12 @@ Partial Class MainForm
         menuMain = New MenuStrip()
         mnuFile = New ToolStripMenuItem()
         mnuExportExcel = New ToolStripMenuItem()
+        mnuSendLine = New ToolStripMenuItem()
         mnuFileSeparator = New ToolStripSeparator()
         mnuExit = New ToolStripMenuItem()
         mnuSettings = New ToolStripMenuItem()
         mnuDatabaseSettings = New ToolStripMenuItem()
+        mnuLineSettings = New ToolStripMenuItem()
         mnuMasterData = New ToolStripMenuItem()
         mnuManageDepartmentsMachines = New ToolStripMenuItem()
         mnuHelp = New ToolStripMenuItem()
@@ -55,6 +57,7 @@ Partial Class MainForm
         btnLoad = New Button()
         dgvReports = New DataGridView()
         btnExportCsv = New Button()
+        btnSendLine = New Button()
         Label1 = New Label()
         lblCurrentDateTime = New Label()
         btnEdit = New Button()
@@ -76,7 +79,7 @@ Partial Class MainForm
         '
         ' mnuFile
         '
-        mnuFile.DropDownItems.AddRange(New ToolStripItem() {mnuExportExcel, mnuFileSeparator, mnuExit})
+        mnuFile.DropDownItems.AddRange(New ToolStripItem() {mnuExportExcel, mnuSendLine, mnuFileSeparator, mnuExit})
         mnuFile.Name = "mnuFile"
         mnuFile.Size = New Size(42, 20)
         mnuFile.Text = "ไฟล์"
@@ -86,6 +89,12 @@ Partial Class MainForm
         mnuExportExcel.Name = "mnuExportExcel"
         mnuExportExcel.Size = New Size(192, 22)
         mnuExportExcel.Text = "ส่งออกรายงาน Excel (.xlsx)"
+        '
+        ' mnuSendLine
+        '
+        mnuSendLine.Name = "mnuSendLine"
+        mnuSendLine.Size = New Size(192, 22)
+        mnuSendLine.Text = "ส่งสรุปรายงานเข้า LINE"
         '
         ' mnuFileSeparator
         '
@@ -100,7 +109,7 @@ Partial Class MainForm
         '
         ' mnuSettings
         '
-        mnuSettings.DropDownItems.AddRange(New ToolStripItem() {mnuDatabaseSettings})
+        mnuSettings.DropDownItems.AddRange(New ToolStripItem() {mnuDatabaseSettings, mnuLineSettings})
         mnuSettings.Name = "mnuSettings"
         mnuSettings.Size = New Size(56, 20)
         mnuSettings.Text = "ตั้งค่า"
@@ -110,6 +119,12 @@ Partial Class MainForm
         mnuDatabaseSettings.Name = "mnuDatabaseSettings"
         mnuDatabaseSettings.Size = New Size(224, 22)
         mnuDatabaseSettings.Text = "ตั้งค่าการเชื่อมต่อฐานข้อมูล..."
+        '
+        ' mnuLineSettings
+        '
+        mnuLineSettings.Name = "mnuLineSettings"
+        mnuLineSettings.Size = New Size(224, 22)
+        mnuLineSettings.Text = "ตั้งค่า LINE OA..."
         '
         ' mnuMasterData
         '
@@ -336,6 +351,17 @@ Partial Class MainForm
         btnExportCsv.Text = "ส่งออก CSV"
         btnExportCsv.UseVisualStyleBackColor = True
         '
+        ' btnSendLine
+        '
+        btnSendLine.BackColor = Color.SeaGreen
+        btnSendLine.ForeColor = Color.White
+        btnSendLine.Location = New Point(182, 308)
+        btnSendLine.Name = "btnSendLine"
+        btnSendLine.Size = New Size(94, 23)
+        btnSendLine.TabIndex = 27
+        btnSendLine.Text = "ส่งเข้า LINE"
+        btnSendLine.UseVisualStyleBackColor = False
+        '
         ' btnDelete
         '
         btnDelete.BackColor = Color.Crimson
@@ -400,6 +426,7 @@ Partial Class MainForm
         Controls.Add(btnEdit)
         Controls.Add(btnClear)
         Controls.Add(btnDelete)
+        Controls.Add(btnSendLine)
         Controls.Add(btnExportCsv)
         Controls.Add(btnLoad)
         Controls.Add(txtResolution)
@@ -436,10 +463,12 @@ Partial Class MainForm
     Friend WithEvents menuMain As MenuStrip
     Friend WithEvents mnuFile As ToolStripMenuItem
     Friend WithEvents mnuExportExcel As ToolStripMenuItem
+    Friend WithEvents mnuSendLine As ToolStripMenuItem
     Friend WithEvents mnuFileSeparator As ToolStripSeparator
     Friend WithEvents mnuExit As ToolStripMenuItem
     Friend WithEvents mnuSettings As ToolStripMenuItem
     Friend WithEvents mnuDatabaseSettings As ToolStripMenuItem
+    Friend WithEvents mnuLineSettings As ToolStripMenuItem
     Friend WithEvents mnuMasterData As ToolStripMenuItem
     Friend WithEvents mnuManageDepartmentsMachines As ToolStripMenuItem
     Friend WithEvents mnuHelp As ToolStripMenuItem
@@ -466,6 +495,7 @@ Partial Class MainForm
     Friend WithEvents btnLoad As Button
     Friend WithEvents dgvReports As DataGridView
     Friend WithEvents btnExportCsv As Button
+    Friend WithEvents btnSendLine As Button
     Friend WithEvents Label1 As Label
     Friend WithEvents lblCurrentDateTime As Label
     Friend WithEvents btnEdit As Button

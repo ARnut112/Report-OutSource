@@ -367,6 +367,58 @@ Public Class MainForm
         btnExportCsv.PerformClick()
     End Sub
 
+    Private Async Sub SendDailySummaryToLineAsync()
+        btnSendLine.Enabled = False
+        mnuSendLine.Enabled = False
+
+        Try
+            Dim reports = _repository.GetByDate(dtpReportDate.Value.Date)
+            If reports.Count = 0 Then
+                MessageBox.Show("วันที่เลือกไม่มีรายการแจ้งซ่อมให้ส่งเข้า LINE",
+                                "ไม่มีข้อมูล",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information)
+                Return
+            End If
+
+            Dim result = Await LineMessagingService.SendDailyReportAsync(dtpReportDate.Value.Date, reports)
+            If result.Success Then
+                MessageBox.Show(result.Message,
+                                "สำเร็จ",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information)
+            Else
+                MessageBox.Show(result.Message,
+                                "ส่งเข้า LINE ไม่สำเร็จ",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning)
+            End If
+
+        Catch ex As Exception
+            MessageBox.Show(ex.Message,
+                            "ส่งเข้า LINE ไม่สำเร็จ",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Error)
+        Finally
+            btnSendLine.Enabled = True
+            mnuSendLine.Enabled = True
+        End Try
+    End Sub
+
+    Private Sub btnSendLine_Click(sender As Object, e As EventArgs) Handles btnSendLine.Click
+        SendDailySummaryToLineAsync()
+    End Sub
+
+    Private Sub mnuSendLine_Click(sender As Object, e As EventArgs) Handles mnuSendLine.Click
+        SendDailySummaryToLineAsync()
+    End Sub
+
+    Private Sub mnuLineSettings_Click(sender As Object, e As EventArgs) Handles mnuLineSettings.Click
+        Using lineForm As New LineSettingsForm()
+            lineForm.ShowDialog(Me)
+        End Using
+    End Sub
+
     Private Sub mnuExit_Click(sender As Object, e As EventArgs) Handles mnuExit.Click
         Close()
     End Sub
