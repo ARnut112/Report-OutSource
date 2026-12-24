@@ -2,10 +2,15 @@
 
 Public Class MainForm
 
+    Private Shared ReadOnly ThaiCulture As Globalization.CultureInfo =
+        Globalization.CultureInfo.GetCultureInfo("th-TH")
+
     Private ReadOnly _repository As New RepairReportRepository()
     Private ReadOnly _masterDataRepository As New MasterDataRepository()
     Private ReadOnly _csvExportService As New CsvExportService()
     Private ReadOnly _clockTimer As New System.Windows.Forms.Timer()
+    Private ReadOnly _autoSendTimer As New System.Windows.Forms.Timer()
+    Private _isAutoSending As Boolean = False
     Private _selectedRepairReportId As Integer = 0
     Private _machinesByDepartment As New Dictionary(Of String, List(Of String))(StringComparer.OrdinalIgnoreCase)
     Private _isUpdatingDropdowns As Boolean = False
@@ -15,8 +20,8 @@ Public Class MainForm
         Dim machinesMap As New Dictionary(Of String, List(Of String))(StringComparer.OrdinalIgnoreCase)
 
         Try
-            departments = _masterDataRepository.GetDepartments()
             machinesMap = _masterDataRepository.GetAllMachinesByDepartment()
+            departments.AddRange(machinesMap.Keys)
         Catch ex As Exception
             ' หากยังไม่ได้สร้างตาราง dbo.Departments / dbo.Machines ให้คงค่าว่างและอนุญาตให้พิมพ์เองได้
         End Try
@@ -206,14 +211,14 @@ Public Class MainForm
     End Sub
 
     Private Sub UpdateCurrentDateTime()
-        lblCurrentDateTime.Text =
-       DateTime.Now.ToString("d MMMM yyyy เวลา HH:mm:ss",
-                                             New Globalization.CultureInfo("th-TH"))
+        lblCurrentDateTime.Text = DateTime.Now.ToString("d MMMM yyyy เวลา HH:mm:ss", ThaiCulture)
     End Sub
 
     Private Sub MainForm_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
         _clockTimer.Stop()
         _clockTimer.Dispose()
+        _autoSendTimer.Stop()
+        _autoSendTimer.Dispose()
     End Sub
 
     Private Sub btnExportCsv_Click(sender As Object, e As EventArgs) Handles btnExportCsv.Click
@@ -278,11 +283,52 @@ Public Class MainForm
                                      End Sub
         _clockTimer.Start()
 
+        _autoSendTimer.Interval = 30000
+        AddHandler _autoSendTimer.Tick, Async Sub()
+                                            Await CheckAndRunAutoSendAsync()
+                                        End Sub
+        _autoSendTimer.Start()
+
         LoadCustomDropdowns()
         SetSelectedStatus("รับแจ้ง")
         LoadReports()
 
     End Sub
+
+    Private Async Function CheckAndRunAutoSendAsync() As Task
+        If _isAutoSending Then Return
+
+        Dim loadError As String = String.Empty
+        Dim settings As LineSettings = LineSettingsService.TryLoadSettings(loadError)
+        If Not String.IsNullOrEmpty(loadError) OrElse Not settings.AutoSendEnabled Then Return
+        If String.IsNullOrWhiteSpace(settings.TargetId) OrElse
+           String.IsNullOrWhiteSpace(settings.ProtectedChannelAccessTokenBase64) Then Return
+
+        Dim todayKey As String = Date.Today.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)
+        If String.Equals(settings.LastAutoSentDate, todayKey, StringComparison.OrdinalIgnoreCase) Then Return
+
+        Dim scheduledTime As TimeSpan
+        If Not TimeSpan.TryParseExact(settings.AutoSendTime, "hh\:mm", Globalization.CultureInfo.InvariantCulture, scheduledTime) Then
+            Return
+        End If
+
+        If DateTime.Now.TimeOfDay < scheduledTime Then Return
+
+        _isAutoSending = True
+        Try
+            Dim targetReportDate As Date = Date.Today.AddDays(settings.AutoSendReportDayOffset)
+            Dim reports As List(Of RepairReport) = _repository.GetByDate(targetReportDate)
+            Dim result = Await LineMessagingService.SendDailyReportAsync(targetReportDate, reports)
+
+            If result.Success Then
+                LineSettingsService.MarkAutoSent(Date.Today)
+            End If
+        Catch
+            ' จะลองใหม่อัตโนมัติในรอบถัดไปของ timer
+        Finally
+            _isAutoSending = False
+        End Try
+    End Function
 
 
     Private Sub LoadReports()
@@ -419,6 +465,12 @@ Public Class MainForm
         End Using
     End Sub
 
+    Private Sub mnuAllReports_Click(sender As Object, e As EventArgs) Handles mnuAllReports.Click
+        Using summaryForm As New ReportSummaryForm()
+            summaryForm.ShowDialog(Me)
+        End Using
+    End Sub
+
     Private Sub mnuExit_Click(sender As Object, e As EventArgs) Handles mnuExit.Click
         Close()
     End Sub
@@ -465,8 +517,13 @@ Public Class MainForm
         _selectedRepairReportId = 0
         dgvReports.ClearSelection()
         dtpReportTime.Value = DateTime.Today
-        cmbDepartment.Text = String.Empty
-        cmbMachine.Text = String.Empty
+        _isUpdatingDropdowns = True
+        Try
+            cmbDepartment.Text = String.Empty
+        Finally
+            _isUpdatingDropdowns = False
+        End Try
+        RefreshMachinesForDepartment(String.Empty)
         txtSymptom.Clear()
         nudDurationMinutes.Value = 0
         txtResolution.Clear()
@@ -506,15 +563,4 @@ Public Class MainForm
         End Try
     End Sub
 
-    Private Sub lblCurrentDateTime_Click(sender As Object, e As EventArgs) Handles lblCurrentDateTime.Click
-
-    End Sub
-
-    Private Sub Label1_Click(sender As Object, e As EventArgs) Handles Label1.Click
-
-    End Sub
-
-    Private Sub lblDate_Click(sender As Object, e As EventArgs) Handles lblDate.Click
-
-    End Sub
 End Class

@@ -118,6 +118,7 @@ Public Class DatabaseSettingsService
         Dim json As String = JsonSerializer.Serialize(toSave, JsonOptions)
         File.WriteAllText(tempPath, json, Encoding.UTF8)
         File.Move(tempPath, targetPath, overwrite:=True)
+        DbConnection.InvalidateCache()
     End Sub
 
     Public Shared Function ProtectPassword(plainPassword As String) As String

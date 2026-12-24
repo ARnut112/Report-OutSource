@@ -64,29 +64,7 @@ Public Class RepairReportRepository
                     connection.Open()
 
                     Using reader As SqlDataReader = command.ExecuteReader()
-                        Dim idOrd As Integer = reader.GetOrdinal("RepairReportId")
-                        Dim dateOrd As Integer = reader.GetOrdinal("ReportDate")
-                        Dim timeOrd As Integer = reader.GetOrdinal("ReportTime")
-                        Dim deptOrd As Integer = reader.GetOrdinal("Department")
-                        Dim machineOrd As Integer = reader.GetOrdinal("Machine")
-                        Dim symptomOrd As Integer = reader.GetOrdinal("Symptom")
-                        Dim durationOrd As Integer = reader.GetOrdinal("DurationMinutes")
-                        Dim resolutionOrd As Integer = reader.GetOrdinal("Resolution")
-                        Dim statusOrd As Integer = reader.GetOrdinal("Status")
-
-                        While reader.Read()
-                            reports.Add(New RepairReport With {
-                                .RepairReportId = reader.GetInt32(idOrd),
-                                .ReportDate = reader.GetDateTime(dateOrd),
-                                .ReportTime = If(reader.IsDBNull(timeOrd), TimeSpan.Zero, reader.GetTimeSpan(timeOrd)),
-                                .Department = If(reader.IsDBNull(deptOrd), String.Empty, reader.GetString(deptOrd)),
-                                .Machine = If(reader.IsDBNull(machineOrd), String.Empty, reader.GetString(machineOrd)),
-                                .Symptom = If(reader.IsDBNull(symptomOrd), String.Empty, reader.GetString(symptomOrd)),
-                                .DurationMinutes = If(reader.IsDBNull(durationOrd), 0, reader.GetInt32(durationOrd)),
-                                .Resolution = If(reader.IsDBNull(resolutionOrd), String.Empty, reader.GetString(resolutionOrd)),
-                                .Status = If(reader.IsDBNull(statusOrd), "รับแจ้ง", reader.GetString(statusOrd))
-                            })
-                        End While
+                        reports = ReadReports(reader)
                     End Using
                 End Using
             End Using
@@ -94,6 +72,93 @@ Public Class RepairReportRepository
         Catch ex As Exception
             Throw New ApplicationException(
                 "ไม่สามารถโหลดรายการแจ้งซ่อมได้ กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูล", ex)
+        End Try
+
+        Return reports
+    End Function
+
+    Private Shared Function ReadReports(reader As SqlDataReader) As List(Of RepairReport)
+        Dim reports As New List(Of RepairReport)()
+        Dim idOrd As Integer = reader.GetOrdinal("RepairReportId")
+        Dim dateOrd As Integer = reader.GetOrdinal("ReportDate")
+        Dim timeOrd As Integer = reader.GetOrdinal("ReportTime")
+        Dim deptOrd As Integer = reader.GetOrdinal("Department")
+        Dim machineOrd As Integer = reader.GetOrdinal("Machine")
+        Dim symptomOrd As Integer = reader.GetOrdinal("Symptom")
+        Dim durationOrd As Integer = reader.GetOrdinal("DurationMinutes")
+        Dim resolutionOrd As Integer = reader.GetOrdinal("Resolution")
+        Dim statusOrd As Integer = reader.GetOrdinal("Status")
+
+        While reader.Read()
+            reports.Add(New RepairReport With {
+                .RepairReportId = reader.GetInt32(idOrd),
+                .ReportDate = reader.GetDateTime(dateOrd),
+                .ReportTime = If(reader.IsDBNull(timeOrd), TimeSpan.Zero, reader.GetTimeSpan(timeOrd)),
+                .Department = If(reader.IsDBNull(deptOrd), String.Empty, reader.GetString(deptOrd)),
+                .Machine = If(reader.IsDBNull(machineOrd), String.Empty, reader.GetString(machineOrd)),
+                .Symptom = If(reader.IsDBNull(symptomOrd), String.Empty, reader.GetString(symptomOrd)),
+                .DurationMinutes = If(reader.IsDBNull(durationOrd), 0, reader.GetInt32(durationOrd)),
+                .Resolution = If(reader.IsDBNull(resolutionOrd), String.Empty, reader.GetString(resolutionOrd)),
+                .Status = If(reader.IsDBNull(statusOrd), "รับแจ้ง", reader.GetString(statusOrd))
+            })
+        End While
+
+        Return reports
+    End Function
+
+    Public Function GetByDateRange(
+        startDate As Date?,
+        endDate As Date?,
+        Optional department As String = Nothing,
+        Optional status As String = Nothing) As List(Of RepairReport)
+
+        Dim reports As New List(Of RepairReport)()
+        Dim sql As New System.Text.StringBuilder()
+        sql.Append("SELECT RepairReportId, ReportDate, ReportTime, Department, Machine, ")
+        sql.Append("Symptom, DurationMinutes, Resolution, Status ")
+        sql.Append("FROM dbo.RepairReports WHERE 1 = 1 ")
+
+        If startDate.HasValue Then
+            sql.Append("AND ReportDate >= @StartDate ")
+        End If
+        If endDate.HasValue Then
+            sql.Append("AND ReportDate <= @EndDate ")
+        End If
+        If Not String.IsNullOrWhiteSpace(department) Then
+            sql.Append("AND Department = @Department ")
+        End If
+        If Not String.IsNullOrWhiteSpace(status) Then
+            sql.Append("AND Status = @Status ")
+        End If
+
+        sql.Append("ORDER BY ReportDate DESC, ReportTime DESC, RepairReportId DESC;")
+
+        Try
+            Using connection As SqlConnection = DbConnection.CreateConnection()
+                Using command As New SqlCommand(sql.ToString(), connection)
+                    If startDate.HasValue Then
+                        command.Parameters.Add("@StartDate", SqlDbType.Date).Value = startDate.Value.Date
+                    End If
+                    If endDate.HasValue Then
+                        command.Parameters.Add("@EndDate", SqlDbType.Date).Value = endDate.Value.Date
+                    End If
+                    If Not String.IsNullOrWhiteSpace(department) Then
+                        command.Parameters.Add("@Department", SqlDbType.NVarChar, 100).Value = department.Trim()
+                    End If
+                    If Not String.IsNullOrWhiteSpace(status) Then
+                        command.Parameters.Add("@Status", SqlDbType.NVarChar, 50).Value = status.Trim()
+                    End If
+
+                    connection.Open()
+                    Using reader As SqlDataReader = command.ExecuteReader()
+                        reports = ReadReports(reader)
+                    End Using
+                End Using
+            End Using
+
+        Catch ex As Exception
+            Throw New ApplicationException(
+                "ไม่สามารถโหลดรายงานตามช่วงวันที่ได้ กรุณาตรวจสอบการเชื่อมต่อฐานข้อมูล", ex)
         End Try
 
         Return reports

@@ -28,6 +28,8 @@ Partial Class MainForm
         mnuSendLine = New ToolStripMenuItem()
         mnuFileSeparator = New ToolStripSeparator()
         mnuExit = New ToolStripMenuItem()
+        mnuReports = New ToolStripMenuItem()
+        mnuAllReports = New ToolStripMenuItem()
         mnuSettings = New ToolStripMenuItem()
         mnuDatabaseSettings = New ToolStripMenuItem()
         mnuLineSettings = New ToolStripMenuItem()
@@ -70,7 +72,7 @@ Partial Class MainForm
         ' 
         ' menuMain
         ' 
-        menuMain.Items.AddRange(New ToolStripItem() {mnuFile, mnuSettings, mnuMasterData, mnuHelp})
+        menuMain.Items.AddRange(New ToolStripItem() {mnuFile, mnuReports, mnuSettings, mnuMasterData, mnuHelp})
         menuMain.Location = New Point(0, 0)
         menuMain.Name = "menuMain"
         menuMain.Size = New Size(850, 24)
@@ -107,6 +109,19 @@ Partial Class MainForm
         mnuExit.Size = New Size(198, 22)
         mnuExit.Text = "ออกจากโปรแกรม"
         ' 
+        ' mnuReports
+        ' 
+        mnuReports.DropDownItems.AddRange(New ToolStripItem() {mnuAllReports})
+        mnuReports.Name = "mnuReports"
+        mnuReports.Size = New Size(52, 20)
+        mnuReports.Text = "รายงาน"
+        ' 
+        ' mnuAllReports
+        ' 
+        mnuAllReports.Name = "mnuAllReports"
+        mnuAllReports.Size = New Size(233, 22)
+        mnuAllReports.Text = "ดูรายงานทั้งหมด (สัปดาห์ / เดือน)..."
+        ' 
         ' mnuSettings
         ' 
         mnuSettings.DropDownItems.AddRange(New ToolStripItem() {mnuDatabaseSettings, mnuLineSettings})
@@ -124,7 +139,7 @@ Partial Class MainForm
         ' 
         mnuLineSettings.Name = "mnuLineSettings"
         mnuLineSettings.Size = New Size(204, 22)
-        mnuLineSettings.Text = "ตั้งค่า LINE OA..."
+        mnuLineSettings.Text = "ตั้งค่าการส่งไฟล์/รายงาน"
         ' 
         ' mnuMasterData
         ' 
@@ -161,7 +176,7 @@ Partial Class MainForm
         ' lblTitle
         ' 
         lblTitle.AutoSize = True
-        lblTitle.Font = New Font("Segoe UI", 22.0F, FontStyle.Bold)
+        lblTitle.Font = New Font("Segoe UI", 22F, FontStyle.Bold)
         lblTitle.Location = New Point(21, 33)
         lblTitle.Name = "lblTitle"
         lblTitle.Size = New Size(305, 41)
@@ -381,7 +396,7 @@ Partial Class MainForm
         ' 
         lblCurrentDateTime.Anchor = AnchorStyles.Top Or AnchorStyles.Right
         lblCurrentDateTime.AutoSize = True
-        lblCurrentDateTime.Font = New Font("Segoe UI", 12.0F, FontStyle.Bold)
+        lblCurrentDateTime.Font = New Font("Segoe UI", 12F, FontStyle.Bold)
         lblCurrentDateTime.Location = New Point(597, 39)
         lblCurrentDateTime.Name = "lblCurrentDateTime"
         lblCurrentDateTime.Size = New Size(128, 21)
@@ -418,7 +433,7 @@ Partial Class MainForm
         ' 
         ' MainForm
         ' 
-        AutoScaleDimensions = New SizeF(7.0F, 15.0F)
+        AutoScaleDimensions = New SizeF(7F, 15F)
         AutoScaleMode = AutoScaleMode.Font
         ClientSize = New Size(850, 561)
         Controls.Add(dgvReports)
@@ -466,6 +481,8 @@ Partial Class MainForm
     Friend WithEvents mnuSendLine As ToolStripMenuItem
     Friend WithEvents mnuFileSeparator As ToolStripSeparator
     Friend WithEvents mnuExit As ToolStripMenuItem
+    Friend WithEvents mnuReports As ToolStripMenuItem
+    Friend WithEvents mnuAllReports As ToolStripMenuItem
     Friend WithEvents mnuSettings As ToolStripMenuItem
     Friend WithEvents mnuDatabaseSettings As ToolStripMenuItem
     Friend WithEvents mnuLineSettings As ToolStripMenuItem

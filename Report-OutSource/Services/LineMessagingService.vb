@@ -16,7 +16,9 @@ Public Class LineMessagingService
 
     Public Shared Function BuildDailySummaryMessage(
         reportDate As Date,
-        reports As IReadOnlyCollection(Of RepairReport)) As String
+        reports As IReadOnlyCollection(Of RepairReport),
+        Optional excelFileName As String = Nothing,
+        Optional cloudFolderUrl As String = Nothing) As String
 
         Dim thaiCulture As CultureInfo = CultureInfo.GetCultureInfo("th-TH")
         Dim dateLabel As String = reportDate.ToString("d MMMM yyyy", thaiCulture)
@@ -25,7 +27,8 @@ Public Class LineMessagingService
         sb.AppendLine($"📋 สรุปรายงานแจ้งซ่อมประจำวันที่ {dateLabel}")
 
         If reports Is Nothing OrElse reports.Count = 0 Then
-            sb.AppendLine("ไม่มีรายการแจ้งซ่อมในวันนี้")
+            sb.AppendLine(If(reportDate.Date = Date.Today, "วันนี้ไม่มีรายงานแจ้งซ่อม", "ไม่มีรายงานแจ้งซ่อมในวันที่เลือก"))
+            AppendExcelFooter(sb, excelFileName, cloudFolderUrl)
             Return sb.ToString().TrimEnd()
         End If
 
@@ -94,8 +97,33 @@ Public Class LineMessagingService
             itemNumber += 1
         Next
 
+        AppendExcelFooter(sb, excelFileName, cloudFolderUrl)
         Return sb.ToString().TrimEnd()
     End Function
+
+    Private Shared Sub AppendExcelFooter(
+        sb As StringBuilder,
+        excelFileName As String,
+        cloudFolderUrl As String)
+
+        Dim hasFile As Boolean = Not String.IsNullOrWhiteSpace(excelFileName)
+        Dim hasUrl As Boolean = Not String.IsNullOrWhiteSpace(cloudFolderUrl)
+        If Not hasFile AndAlso Not hasUrl Then Return
+
+        Dim footer As New StringBuilder()
+        footer.AppendLine("----------------------")
+        If hasFile Then
+            footer.AppendLine($"📎 ไฟล์ Excel: {excelFileName.Trim()}")
+        End If
+        If hasUrl Then
+            footer.AppendLine($"🔗 เปิด/ดาวน์โหลด: {cloudFolderUrl.Trim()}")
+        End If
+
+        If sb.Length + footer.Length <= 4990 Then
+            sb.AppendLine()
+            sb.Append(footer.ToString())
+        End If
+    End Sub
 
     Public Shared Async Function SendTextMessageAsync(
         targetId As String,
@@ -138,7 +166,7 @@ Public Class LineMessagingService
                 Dim jsonBody As String = JsonSerializer.Serialize(payload)
                 request.Content = New StringContent(jsonBody, Encoding.UTF8, "application/json")
 
-                Using response As HttpResponseMessage = Await SharedHttpClient.SendAsync(request)
+                Using response As HttpResponseMessage = Await SharedHttpClient.SendAsync(request).ConfigureAwait(False)
                     If response.IsSuccessStatusCode Then
                         Return (True, "ส่งข้อความเข้า LINE สำเร็จ")
                     End If
@@ -176,7 +204,7 @@ Public Class LineMessagingService
             Environment.NewLine &
             $"เวลา: {DateTime.Now.ToString("d MMMM yyyy HH:mm:ss", CultureInfo.GetCultureInfo("th-TH"))}"
 
-        Return Await SendTextMessageAsync(targetId, plainChannelAccessToken, testText)
+        Return Await SendTextMessageAsync(targetId, plainChannelAccessToken, testText).ConfigureAwait(False)
     End Function
 
     Public Shared Async Function SendDailyReportAsync(
@@ -196,8 +224,41 @@ Public Class LineMessagingService
             Return (False, ex.Message)
         End Try
 
-        Dim summaryText As String = BuildDailySummaryMessage(reportDate, reports)
-        Return Await SendTextMessageAsync(settings.TargetId, plainToken, summaryText)
+        Dim excelFileName As String = Nothing
+        Dim excelError As String = Nothing
+        If reports IsNot Nothing AndAlso reports.Count > 0 AndAlso
+           Not String.IsNullOrWhiteSpace(settings.ExcelExportFolder) Then
+            Try
+                Dim folder As String = settings.ExcelExportFolder.Trim().Trim(""""c)
+                If Not IO.Directory.Exists(folder) Then
+                    IO.Directory.CreateDirectory(folder)
+                End If
+                excelFileName = $"รายงานแจ้งซ่อม_{reportDate:yyyyMMdd}.xlsx"
+                Dim fullPath As String = IO.Path.Combine(folder, excelFileName)
+                Dim exporter As New CsvExportService()
+                exporter.ExportDailyReport(fullPath, reports)
+            Catch ex As Exception
+                excelFileName = Nothing
+                excelError = ex.Message
+            End Try
+        End If
+
+        Dim summaryText As String = BuildDailySummaryMessage(
+            reportDate,
+            reports,
+            excelFileName,
+            settings.CloudFolderUrl)
+        Dim sendResult = Await SendTextMessageAsync(settings.TargetId, plainToken, summaryText).ConfigureAwait(False)
+
+        If sendResult.Success Then
+            If Not String.IsNullOrEmpty(excelError) Then
+                Return (True, $"ส่งข้อความเข้า LINE สำเร็จ แต่บันทึกไฟล์ Excel ลงโฟลเดอร์ไม่สำเร็จ ({excelError})")
+            ElseIf Not String.IsNullOrEmpty(excelFileName) Then
+                Return (True, $"ส่งข้อความเข้า LINE และบันทึกไฟล์ {excelFileName} เรียบร้อยแล้ว")
+            End If
+        End If
+
+        Return sendResult
     End Function
 
 End Class

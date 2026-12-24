@@ -44,6 +44,11 @@ Public Class LineSettingsService
 
             loaded.TargetId = If(loaded.TargetId, String.Empty).Trim()
             loaded.ProtectedChannelAccessTokenBase64 = If(loaded.ProtectedChannelAccessTokenBase64, String.Empty)
+            loaded.AutoSendTime = NormalizeAutoSendTime(loaded.AutoSendTime)
+            loaded.AutoSendReportDayOffset = If(loaded.AutoSendReportDayOffset = -1, -1, 0)
+            loaded.LastAutoSentDate = If(loaded.LastAutoSentDate, String.Empty).Trim()
+            loaded.ExcelExportFolder = If(loaded.ExcelExportFolder, String.Empty).Trim()
+            loaded.CloudFolderUrl = If(loaded.CloudFolderUrl, String.Empty).Trim()
             Return loaded
 
         Catch ex As Exception
@@ -73,19 +78,56 @@ Public Class LineSettingsService
         End If
     End Sub
 
-    Public Shared Sub SaveSettings(targetId As String, plainToken As String)
-        Dim cleanTarget As String = If(targetId, String.Empty).Trim()
+    Public Shared Function NormalizeAutoSendTime(value As String) As String
+        Dim parsed As TimeSpan
+        If TimeSpan.TryParseExact(If(value, String.Empty).Trim(), "hh\:mm", Globalization.CultureInfo.InvariantCulture, parsed) Then
+            Return parsed.ToString("hh\:mm", Globalization.CultureInfo.InvariantCulture)
+        End If
+        Return "07:00"
+    End Function
+
+    Public Shared Sub SaveSettings(settings As LineSettings, plainToken As String)
+        If settings Is Nothing Then
+            Throw New ArgumentNullException(NameOf(settings))
+        End If
+
+        Dim cleanTarget As String = If(settings.TargetId, String.Empty).Trim()
         ValidateTargetId(cleanTarget)
 
         If String.IsNullOrWhiteSpace(plainToken) Then
             Throw New ArgumentException("กรุณากรอก Channel Access Token")
         End If
 
+        Dim cleanCloudUrl As String = If(settings.CloudFolderUrl, String.Empty).Trim()
+        If Not String.IsNullOrEmpty(cleanCloudUrl) Then
+            Dim parsedUri As Uri = Nothing
+            If Not Uri.TryCreate(cleanCloudUrl, UriKind.Absolute, parsedUri) OrElse
+               (parsedUri.Scheme <> Uri.UriSchemeHttp AndAlso parsedUri.Scheme <> Uri.UriSchemeHttps) Then
+                Throw New ArgumentException("ลิงก์แชร์ Google Drive / OneDrive ต้องขึ้นต้นด้วย https:// หรือ http://")
+            End If
+        End If
+
         Dim toSave As New LineSettings With {
             .TargetId = cleanTarget,
-            .ProtectedChannelAccessTokenBase64 = ProtectToken(plainToken.Trim())
+            .ProtectedChannelAccessTokenBase64 = ProtectToken(plainToken.Trim()),
+            .AutoSendEnabled = settings.AutoSendEnabled,
+            .AutoSendTime = NormalizeAutoSendTime(settings.AutoSendTime),
+            .AutoSendReportDayOffset = If(settings.AutoSendReportDayOffset = -1, -1, 0),
+            .LastAutoSentDate = If(settings.LastAutoSentDate, String.Empty).Trim(),
+            .ExcelExportFolder = If(settings.ExcelExportFolder, String.Empty).Trim(),
+            .CloudFolderUrl = cleanCloudUrl
         }
 
+        WriteSettingsFile(toSave)
+    End Sub
+
+    Public Shared Sub MarkAutoSent(sentDate As Date)
+        Dim settings As LineSettings = LoadSettings()
+        settings.LastAutoSentDate = sentDate.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)
+        WriteSettingsFile(settings)
+    End Sub
+
+    Private Shared Sub WriteSettingsFile(settings As LineSettings)
         Dim targetPath As String = SettingsFilePath
         Dim targetDir As String = Path.GetDirectoryName(targetPath)
         If Not String.IsNullOrEmpty(targetDir) AndAlso Not Directory.Exists(targetDir) Then
@@ -93,7 +135,7 @@ Public Class LineSettingsService
         End If
 
         Dim tempPath As String = targetPath & ".tmp"
-        Dim json As String = JsonSerializer.Serialize(toSave, JsonOptions)
+        Dim json As String = JsonSerializer.Serialize(settings, JsonOptions)
         File.WriteAllText(tempPath, json, Encoding.UTF8)
         File.Move(tempPath, targetPath, overwrite:=True)
     End Sub
