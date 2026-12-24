@@ -9,4 +9,5 @@
     Public Property Symptom As String = String.Empty
     Public Property DurationMinutes As Integer
     Public Property Resolution As String = String.Empty
+    Public Property Status As String = "รับแจ้ง"
 End Class
