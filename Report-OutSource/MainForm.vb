@@ -304,24 +304,17 @@ Public Class MainForm
         If String.IsNullOrWhiteSpace(settings.TargetId) OrElse
            String.IsNullOrWhiteSpace(settings.ProtectedChannelAccessTokenBase64) Then Return
 
-        Dim todayKey As String = Date.Today.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)
-        If String.Equals(settings.LastAutoSentDate, todayKey, StringComparison.OrdinalIgnoreCase) Then Return
-
-        Dim scheduledTime As TimeSpan
-        If Not TimeSpan.TryParseExact(settings.AutoSendTime, "hh\:mm", Globalization.CultureInfo.InvariantCulture, scheduledTime) Then
-            Return
-        End If
-
-        If DateTime.Now.TimeOfDay < scheduledTime Then Return
+        Dim dueRule As AutoSendRule = LineSettingsService.FindDueRule(settings, DateTime.Now)
+        If dueRule Is Nothing Then Return
 
         _isAutoSending = True
         Try
-            Dim targetReportDate As Date = Date.Today.AddDays(settings.AutoSendReportDayOffset)
+            Dim targetReportDate As Date = Date.Today.AddDays(dueRule.ReportDayOffset)
             Dim reports As List(Of RepairReport) = _repository.GetByDate(targetReportDate)
             Dim result = Await LineMessagingService.SendDailyReportAsync(targetReportDate, reports)
 
             If result.Success Then
-                LineSettingsService.MarkAutoSent(Date.Today)
+                LineSettingsService.MarkAutoSentSlot(Date.Today, dueRule)
             End If
         Catch
             ' จะลองใหม่อัตโนมัติในรอบถัดไปของ timer

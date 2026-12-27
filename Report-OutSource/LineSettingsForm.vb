@@ -4,8 +4,7 @@ Public Class LineSettingsForm
 
     Private _loadedProtectedTokenBase64 As String = String.Empty
     Private _loadedLastAutoSentDate As String = String.Empty
-    Private _loadedAutoSendTime As String = String.Empty
-    Private _loadedAutoSendReportDayOffset As Integer = 0
+    Private _loadedLastAutoSentRuleKeys As New List(Of String)()
 
     Private Sub LineSettingsForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblSettingsPath.Text = "ไฟล์ตั้งค่า: " & LineSettingsService.SettingsFilePath
@@ -16,20 +15,19 @@ Public Class LineSettingsForm
         txtTargetId.Text = settings.TargetId
         _loadedProtectedTokenBase64 = settings.ProtectedChannelAccessTokenBase64
         _loadedLastAutoSentDate = settings.LastAutoSentDate
-        _loadedAutoSendTime = settings.AutoSendTime
-        _loadedAutoSendReportDayOffset = settings.AutoSendReportDayOffset
+        _loadedLastAutoSentRuleKeys = LineSettingsService.NormalizeSlotKeys(settings.LastAutoSentRuleKeys)
         txtExcelExportFolder.Text = settings.ExcelExportFolder
         txtCloudFolderUrl.Text = settings.CloudFolderUrl
 
         chkAutoSendEnabled.Checked = settings.AutoSendEnabled
-        Dim scheduledTime As TimeSpan
-        If TimeSpan.TryParseExact(settings.AutoSendTime, "hh\:mm", CultureInfo.InvariantCulture, scheduledTime) Then
-            dtpAutoSendTime.Value = Date.Today.Add(scheduledTime)
-        Else
-            dtpAutoSendTime.Value = Date.Today.AddHours(7)
-        End If
+        dtpAutoSendTime.Value = Date.Today.AddHours(7)
+        cmbAutoSendTarget.SelectedIndex = 0
 
-        cmbAutoSendTarget.SelectedIndex = If(settings.AutoSendReportDayOffset = -1, 1, 0)
+        lstAutoSendRules.Items.Clear()
+        For Each rule In settings.AutoSendRules
+            lstAutoSendRules.Items.Add(rule)
+        Next
+
         UpdateAutoSendControls()
         UpdateLastAutoSentLabel(_loadedLastAutoSentDate)
         RefreshTaskStatusLabel()
@@ -47,9 +45,10 @@ Public Class LineSettingsForm
     End Sub
 
     Private Sub RefreshTaskStatusLabel()
-        If TaskSchedulerService.IsTaskRegistered() Then
+        Dim count As Integer = TaskSchedulerService.GetRegisteredTaskCount()
+        If count > 0 Then
             lblTaskStatus.ForeColor = Color.DarkGreen
-            lblTaskStatus.Text = "Task Scheduler: ติดตั้งแล้ว"
+            lblTaskStatus.Text = $"Task Scheduler: ติดตั้งแล้ว ({count} ช่วง)"
         Else
             lblTaskStatus.ForeColor = Color.DimGray
             lblTaskStatus.Text = "Task Scheduler: ยังไม่ได้ตั้ง"
@@ -67,12 +66,88 @@ Public Class LineSettingsForm
 
     Private Sub UpdateAutoSendControls()
         Dim enabled As Boolean = chkAutoSendEnabled.Checked
+        chkMon.Enabled = enabled
+        chkTue.Enabled = enabled
+        chkWed.Enabled = enabled
+        chkThu.Enabled = enabled
+        chkFri.Enabled = enabled
+        chkSat.Enabled = enabled
+        chkSun.Enabled = enabled
         dtpAutoSendTime.Enabled = enabled
         cmbAutoSendTarget.Enabled = enabled
+        btnAddRule.Enabled = enabled
+        lstAutoSendRules.Enabled = enabled
+        btnRemoveRule.Enabled = enabled
     End Sub
 
     Private Sub chkAutoSendEnabled_CheckedChanged(sender As Object, e As EventArgs) Handles chkAutoSendEnabled.CheckedChanged
         UpdateAutoSendControls()
+    End Sub
+
+    Private Function GetCheckedDays() As List(Of Integer)
+        Dim days As New List(Of Integer)()
+        If chkMon.Checked Then days.Add(1)
+        If chkTue.Checked Then days.Add(2)
+        If chkWed.Checked Then days.Add(3)
+        If chkThu.Checked Then days.Add(4)
+        If chkFri.Checked Then days.Add(5)
+        If chkSat.Checked Then days.Add(6)
+        If chkSun.Checked Then days.Add(0)
+        Return days
+    End Function
+
+    Private Sub ClearDayCheckBoxes()
+        chkMon.Checked = False
+        chkTue.Checked = False
+        chkWed.Checked = False
+        chkThu.Checked = False
+        chkFri.Checked = False
+        chkSat.Checked = False
+        chkSun.Checked = False
+    End Sub
+
+    Private Function GetRulesFromListBox() As List(Of AutoSendRule)
+        Dim rules As New List(Of AutoSendRule)()
+        For Each item In lstAutoSendRules.Items
+            Dim rule = TryCast(item, AutoSendRule)
+            If rule IsNot Nothing Then
+                rules.Add(rule)
+            End If
+        Next
+        Return rules
+    End Function
+
+    Private Sub btnAddRule_Click(sender As Object, e As EventArgs) Handles btnAddRule.Click
+        Dim selectedDays As List(Of Integer) = GetCheckedDays()
+        If selectedDays.Count = 0 Then
+            MessageBox.Show("กรุณาเลือกอย่างน้อย 1 วันก่อนกดเพิ่มช่วงเวลา",
+                            "ยังไม่ได้เลือกวัน",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning)
+            Return
+        End If
+
+        Dim newRule As New AutoSendRule With {
+            .Id = Guid.NewGuid().ToString("N"),
+            .DaysOfWeek = selectedDays,
+            .SendTime = dtpAutoSendTime.Value.ToString("HH:mm", CultureInfo.InvariantCulture),
+            .ReportDayOffset = If(cmbAutoSendTarget.SelectedIndex = 1, -1, 0)
+        }
+
+        lstAutoSendRules.Items.Add(newRule)
+        ClearDayCheckBoxes()
+    End Sub
+
+    Private Sub btnRemoveRule_Click(sender As Object, e As EventArgs) Handles btnRemoveRule.Click
+        If lstAutoSendRules.SelectedIndex < 0 Then
+            MessageBox.Show("กรุณาเลือกช่วงเวลาในรายการที่ต้องการลบก่อน",
+                            "ยังไม่ได้เลือกรายการ",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning)
+            Return
+        End If
+
+        lstAutoSendRules.Items.RemoveAt(lstAutoSendRules.SelectedIndex)
     End Sub
 
     Private Sub btnBrowseFolder_Click(sender As Object, e As EventArgs) Handles btnBrowseFolder.Click
@@ -101,31 +176,23 @@ Public Class LineSettingsForm
         Return String.Empty
     End Function
 
-    Private Function SaveCurrentSettings() As Boolean
+    Private Function SaveCurrentSettings() As LineSettings
         Dim plainToken As String = ResolveTokenForAction()
-        Dim newAutoSendTime As String = dtpAutoSendTime.Value.ToString("HH:mm", CultureInfo.InvariantCulture)
-        Dim newOffset As Integer = If(cmbAutoSendTarget.SelectedIndex = 1, -1, 0)
-        Dim scheduleChanged As Boolean =
-            Not String.Equals(newAutoSendTime, _loadedAutoSendTime, StringComparison.Ordinal) OrElse
-            newOffset <> _loadedAutoSendReportDayOffset
+        Dim rules As List(Of AutoSendRule) = GetRulesFromListBox()
 
         Dim settings As New LineSettings With {
             .TargetId = txtTargetId.Text.Trim(),
             .AutoSendEnabled = chkAutoSendEnabled.Checked,
-            .AutoSendTime = newAutoSendTime,
-            .AutoSendReportDayOffset = newOffset,
-            .LastAutoSentDate = If(scheduleChanged, String.Empty, _loadedLastAutoSentDate),
+            .LastAutoSentDate = _loadedLastAutoSentDate,
+            .AutoSendRules = rules,
+            .LastAutoSentRuleKeys = _loadedLastAutoSentRuleKeys,
             .ExcelExportFolder = txtExcelExportFolder.Text.Trim(),
             .CloudFolderUrl = txtCloudFolderUrl.Text.Trim()
         }
 
         LineSettingsService.SaveSettings(settings, plainToken)
         _loadedProtectedTokenBase64 = LineSettingsService.ProtectToken(plainToken)
-        _loadedAutoSendTime = settings.AutoSendTime
-        _loadedAutoSendReportDayOffset = settings.AutoSendReportDayOffset
-        _loadedLastAutoSentDate = settings.LastAutoSentDate
-        UpdateLastAutoSentLabel(_loadedLastAutoSentDate)
-        Return True
+        Return settings
     End Function
 
     Private Async Sub btnTestSend_Click(sender As Object, e As EventArgs) Handles btnTestSend.Click
@@ -152,8 +219,16 @@ Public Class LineSettingsForm
 
     Private Sub btnRegisterTask_Click(sender As Object, e As EventArgs) Handles btnRegisterTask.Click
         Try
-            SaveCurrentSettings()
-            Dim result = TaskSchedulerService.RegisterDailyTask(dtpAutoSendTime.Value.TimeOfDay)
+            Dim settings As LineSettings = SaveCurrentSettings()
+            If Not settings.AutoSendEnabled Then
+                MessageBox.Show("กรุณาติ๊ก 'เปิดใช้งานการส่งรายงานอัตโนมัติ' ก่อนติดตั้งงาน Windows",
+                                "ยังไม่ได้เปิดใช้งาน",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning)
+                Return
+            End If
+
+            Dim result = TaskSchedulerService.SyncScheduleTasks(settings.AutoSendRules)
             RefreshTaskStatusLabel()
 
             MessageBox.Show(result.Message,
@@ -169,7 +244,7 @@ Public Class LineSettingsForm
     End Sub
 
     Private Sub btnRemoveTask_Click(sender As Object, e As EventArgs) Handles btnRemoveTask.Click
-        Dim result = TaskSchedulerService.RemoveDailyTask()
+        Dim result = TaskSchedulerService.RemoveAllTasks()
         RefreshTaskStatusLabel()
 
         MessageBox.Show(result.Message,
@@ -180,15 +255,15 @@ Public Class LineSettingsForm
 
     Private Sub btnSave_Click(sender As Object, e As EventArgs) Handles btnSave.Click
         Try
-            SaveCurrentSettings()
+            Dim settings As LineSettings = SaveCurrentSettings()
 
             Dim extraMessage As String = String.Empty
             If TaskSchedulerService.IsTaskRegistered() Then
-                If chkAutoSendEnabled.Checked Then
-                    Dim syncResult = TaskSchedulerService.RegisterDailyTask(dtpAutoSendTime.Value.TimeOfDay)
+                If settings.AutoSendEnabled AndAlso settings.AutoSendRules.Count > 0 Then
+                    Dim syncResult = TaskSchedulerService.SyncScheduleTasks(settings.AutoSendRules)
                     extraMessage = Environment.NewLine & syncResult.Message
                 Else
-                    Dim removeResult = TaskSchedulerService.RemoveDailyTask()
+                    Dim removeResult = TaskSchedulerService.RemoveAllTasks()
                     extraMessage = Environment.NewLine & removeResult.Message
                 End If
                 RefreshTaskStatusLabel()

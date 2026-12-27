@@ -47,6 +47,8 @@ Public Class LineSettingsService
             loaded.AutoSendTime = NormalizeAutoSendTime(loaded.AutoSendTime)
             loaded.AutoSendReportDayOffset = If(loaded.AutoSendReportDayOffset = -1, -1, 0)
             loaded.LastAutoSentDate = If(loaded.LastAutoSentDate, String.Empty).Trim()
+            loaded.AutoSendRules = NormalizeAutoSendRules(loaded.AutoSendRules)
+            loaded.LastAutoSentRuleKeys = NormalizeSlotKeys(loaded.LastAutoSentRuleKeys)
             loaded.ExcelExportFolder = If(loaded.ExcelExportFolder, String.Empty).Trim()
             loaded.CloudFolderUrl = If(loaded.CloudFolderUrl, String.Empty).Trim()
             Return loaded
@@ -86,6 +88,95 @@ Public Class LineSettingsService
         Return "07:00"
     End Function
 
+    Public Shared Function NormalizeAutoSendRules(rules As IEnumerable(Of AutoSendRule)) As List(Of AutoSendRule)
+        Dim result As New List(Of AutoSendRule)()
+        If rules Is Nothing Then Return result
+
+        Dim seenIds As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each rule In rules
+            If rule Is Nothing Then Continue For
+
+            Dim validDays As New List(Of Integer)()
+            If rule.DaysOfWeek IsNot Nothing Then
+                For Each d In rule.DaysOfWeek
+                    If d >= 0 AndAlso d <= 6 AndAlso Not validDays.Contains(d) Then
+                        validDays.Add(d)
+                    End If
+                Next
+            End If
+
+            If validDays.Count = 0 Then Continue For
+
+            Dim cleanId As String = If(rule.Id, String.Empty).Trim()
+            If String.IsNullOrEmpty(cleanId) OrElse Not seenIds.Add(cleanId) Then
+                cleanId = Guid.NewGuid().ToString("N")
+                seenIds.Add(cleanId)
+            End If
+
+            result.Add(New AutoSendRule With {
+                .Id = cleanId,
+                .DaysOfWeek = validDays,
+                .SendTime = NormalizeAutoSendTime(rule.SendTime),
+                .ReportDayOffset = If(rule.ReportDayOffset = -1, -1, 0)
+            })
+        Next
+
+        Return result
+    End Function
+
+    Public Shared Function NormalizeSlotKeys(keys As IEnumerable(Of String)) As List(Of String)
+        Dim result As New List(Of String)()
+        If keys Is Nothing Then Return result
+
+        Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each key In keys
+            Dim trimmed As String = If(key, String.Empty).Trim()
+            If Not String.IsNullOrEmpty(trimmed) AndAlso seen.Add(trimmed) Then
+                result.Add(trimmed)
+            End If
+        Next
+
+        Const MaxKeys As Integer = 60
+        If result.Count > MaxKeys Then
+            result = result.Skip(result.Count - MaxKeys).ToList()
+        End If
+        Return result
+    End Function
+
+    Public Shared Function BuildSlotKey(sendDate As Date, rule As AutoSendRule) As String
+        Return $"{sendDate.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)}|{rule.Id}|{NormalizeAutoSendTime(rule.SendTime)}"
+    End Function
+
+    Public Shared Function FindDueRule(settings As LineSettings, now As DateTime) As AutoSendRule
+        If settings Is Nothing OrElse Not settings.AutoSendEnabled Then Return Nothing
+        If settings.AutoSendRules Is Nothing OrElse settings.AutoSendRules.Count = 0 Then Return Nothing
+
+        Dim sentKeys As List(Of String) = NormalizeSlotKeys(settings.LastAutoSentRuleKeys)
+        Dim currentTime As TimeSpan = now.TimeOfDay
+        Dim windowDuration As TimeSpan = TimeSpan.FromMinutes(15)
+
+        For Each rule In settings.AutoSendRules
+            If rule Is Nothing OrElse Not rule.MatchesDate(now.Date) Then Continue For
+
+            Dim scheduledTime As TimeSpan
+            If Not rule.TryGetSendTime(scheduledTime) Then Continue For
+
+            ' ยิงเฉพาะภายในช่วง 15 นาทีหลังเวลาที่ตั้งไว้เท่านั้น กันส่งเองตอนตั้งเวลาย้อนหลัง
+            If currentTime < scheduledTime OrElse currentTime >= scheduledTime.Add(windowDuration) Then
+                Continue For
+            End If
+
+            Dim slotKey As String = BuildSlotKey(now.Date, rule)
+            If sentKeys.Contains(slotKey, StringComparer.OrdinalIgnoreCase) Then
+                Continue For
+            End If
+
+            Return rule
+        Next
+
+        Return Nothing
+    End Function
+
     Public Shared Sub SaveSettings(settings As LineSettings, plainToken As String)
         If settings Is Nothing Then
             Throw New ArgumentNullException(NameOf(settings))
@@ -114,6 +205,8 @@ Public Class LineSettingsService
             .AutoSendTime = NormalizeAutoSendTime(settings.AutoSendTime),
             .AutoSendReportDayOffset = If(settings.AutoSendReportDayOffset = -1, -1, 0),
             .LastAutoSentDate = If(settings.LastAutoSentDate, String.Empty).Trim(),
+            .AutoSendRules = NormalizeAutoSendRules(settings.AutoSendRules),
+            .LastAutoSentRuleKeys = NormalizeSlotKeys(settings.LastAutoSentRuleKeys),
             .ExcelExportFolder = If(settings.ExcelExportFolder, String.Empty).Trim(),
             .CloudFolderUrl = cleanCloudUrl
         }
@@ -121,9 +214,19 @@ Public Class LineSettingsService
         WriteSettingsFile(toSave)
     End Sub
 
-    Public Shared Sub MarkAutoSent(sentDate As Date)
+    Public Shared Sub MarkAutoSentSlot(sentDate As Date, rule As AutoSendRule)
         Dim settings As LineSettings = LoadSettings()
         settings.LastAutoSentDate = sentDate.ToString("yyyy-MM-dd", Globalization.CultureInfo.InvariantCulture)
+
+        If rule IsNot Nothing Then
+            Dim keys As List(Of String) = NormalizeSlotKeys(settings.LastAutoSentRuleKeys)
+            Dim slotKey As String = BuildSlotKey(sentDate, rule)
+            If Not keys.Contains(slotKey, StringComparer.OrdinalIgnoreCase) Then
+                keys.Add(slotKey)
+            End If
+            settings.LastAutoSentRuleKeys = NormalizeSlotKeys(keys)
+        End If
+
         WriteSettingsFile(settings)
     End Sub
 
