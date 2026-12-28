@@ -2,6 +2,7 @@ Imports System.Data
 Imports Microsoft.Data.SqlClient
 
 Public Class MasterDataRepository
+    Implements IMasterDataRepository
 
     Public Shared ReadOnly DefaultStatuses As String() = {
         "รับแจ้ง",
@@ -11,7 +12,7 @@ Public Class MasterDataRepository
         "เสร็จสิ้น"
     }
 
-    Public Function GetDepartments() As List(Of String)
+    Public Function GetDepartments() As List(Of String) Implements IMasterDataRepository.GetDepartments
         Dim departments As New List(Of String)()
 
         Using connection As SqlConnection = DbConnection.CreateConnection()
@@ -33,7 +34,7 @@ Public Class MasterDataRepository
         Return departments
     End Function
 
-    Public Function GetMachinesByDepartment(departmentName As String) As List(Of String)
+    Public Function GetMachinesByDepartment(departmentName As String) As List(Of String) Implements IMasterDataRepository.GetMachinesByDepartment
         Dim cleanDept As String = If(departmentName, String.Empty).Trim()
         Dim machines As New List(Of String)()
         If String.IsNullOrEmpty(cleanDept) Then
@@ -65,7 +66,7 @@ Public Class MasterDataRepository
         Return machines
     End Function
 
-    Public Function GetAllMachinesByDepartment() As Dictionary(Of String, List(Of String))
+    Public Function GetAllMachinesByDepartment() As Dictionary(Of String, List(Of String)) Implements IMasterDataRepository.GetAllMachinesByDepartment
         Dim result As New Dictionary(Of String, List(Of String))(StringComparer.OrdinalIgnoreCase)
 
         Using connection As SqlConnection = DbConnection.CreateConnection()
@@ -97,7 +98,7 @@ Public Class MasterDataRepository
         Return result
     End Function
 
-    Public Function GetStatuses() As List(Of String)
+    Public Function GetStatuses() As List(Of String) Implements IMasterDataRepository.GetStatuses
         Dim statuses As New List(Of String)()
 
         Try
@@ -128,7 +129,7 @@ Public Class MasterDataRepository
         Return statuses
     End Function
 
-    Public Sub AddDepartment(departmentName As String)
+    Public Sub AddDepartment(departmentName As String) Implements IMasterDataRepository.AddDepartment
         Dim cleanName As String = If(departmentName, String.Empty).Trim()
         If String.IsNullOrWhiteSpace(cleanName) Then
             Throw New ArgumentException("กรุณากรอกชื่อแผนกก่อนกดเพิ่ม")
@@ -159,7 +160,7 @@ Public Class MasterDataRepository
         End Try
     End Sub
 
-    Public Sub DeleteDepartment(departmentName As String)
+    Public Sub DeleteDepartment(departmentName As String) Implements IMasterDataRepository.DeleteDepartment
         Dim cleanName As String = If(departmentName, String.Empty).Trim()
         If String.IsNullOrWhiteSpace(cleanName) Then
             Throw New ArgumentException("กรุณาเลือกแผนกที่ต้องการลบก่อน")
@@ -189,7 +190,7 @@ Public Class MasterDataRepository
         End Try
     End Sub
 
-    Public Sub AddMachine(departmentName As String, machineName As String)
+    Public Sub AddMachine(departmentName As String, machineName As String) Implements IMasterDataRepository.AddMachine
         Dim cleanDept As String = If(departmentName, String.Empty).Trim()
         Dim cleanMachine As String = If(machineName, String.Empty).Trim()
 
@@ -232,7 +233,7 @@ Public Class MasterDataRepository
         End Try
     End Sub
 
-    Public Sub DeleteMachine(departmentName As String, machineName As String)
+    Public Sub DeleteMachine(departmentName As String, machineName As String) Implements IMasterDataRepository.DeleteMachine
         Dim cleanDept As String = If(departmentName, String.Empty).Trim()
         Dim cleanMachine As String = If(machineName, String.Empty).Trim()
 

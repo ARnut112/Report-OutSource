@@ -5,8 +5,8 @@ Public Class MainForm
     Private Shared ReadOnly ThaiCulture As Globalization.CultureInfo =
         Globalization.CultureInfo.GetCultureInfo("th-TH")
 
-    Private ReadOnly _repository As New RepairReportRepository()
-    Private ReadOnly _masterDataRepository As New MasterDataRepository()
+    Private _repository As IRepairReportRepository = RepositoryFactory.CreateRepairReportRepository()
+    Private _masterDataRepository As IMasterDataRepository = RepositoryFactory.CreateMasterDataRepository()
     Private ReadOnly _csvExportService As New CsvExportService()
     Private ReadOnly _clockTimer As New System.Windows.Forms.Timer()
     Private ReadOnly _autoSendTimer As New System.Windows.Forms.Timer()
@@ -471,6 +471,8 @@ Public Class MainForm
     Private Sub mnuDatabaseSettings_Click(sender As Object, e As EventArgs) Handles mnuDatabaseSettings.Click
         Using settingsForm As New DatabaseSettingsForm()
             If settingsForm.ShowDialog(Me) = DialogResult.OK Then
+                _repository = RepositoryFactory.CreateRepairReportRepository()
+                _masterDataRepository = RepositoryFactory.CreateMasterDataRepository()
                 LoadCustomDropdowns()
                 LoadReports()
             End If

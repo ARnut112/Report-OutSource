@@ -4,8 +4,8 @@ Public Class ReportSummaryForm
 
     Private Const AllOptionText As String = "ทั้งหมด"
 
-    Private ReadOnly _reportRepository As New RepairReportRepository()
-    Private ReadOnly _masterDataRepository As New MasterDataRepository()
+    Private ReadOnly _reportRepository As IRepairReportRepository = RepositoryFactory.CreateRepairReportRepository()
+    Private ReadOnly _masterDataRepository As IMasterDataRepository = RepositoryFactory.CreateMasterDataRepository()
     Private ReadOnly _csvExportService As New CsvExportService()
 
     Private _currentReports As New List(Of RepairReport)()

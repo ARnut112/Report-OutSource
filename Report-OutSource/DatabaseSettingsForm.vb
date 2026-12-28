@@ -2,6 +2,7 @@ Public Class DatabaseSettingsForm
 
     Private _loadedProtectedPasswordBase64 As String = String.Empty
     Private _loadedUseWindowsAuth As Boolean = True
+    Private _loadedProtectedSupabaseKeyBase64 As String = String.Empty
 
     Private Sub DatabaseSettingsForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblSettingsPath.Text = "ไฟล์ตั้งค่า: " & DatabaseSettingsService.SettingsFilePath
@@ -17,6 +18,14 @@ Public Class DatabaseSettingsForm
         _loadedProtectedPasswordBase64 = settings.ProtectedPasswordBase64
         _loadedUseWindowsAuth = settings.UseWindowsAuth
 
+        txtSupabaseUrl.Text = settings.SupabaseUrl
+        _loadedProtectedSupabaseKeyBase64 = settings.ProtectedSupabaseApiKeyBase64
+
+        cmbProvider.SelectedIndex = If(
+            String.Equals(settings.Provider, DatabaseSettings.ProviderSupabase, StringComparison.OrdinalIgnoreCase),
+            1, 0)
+
+        UpdateProviderView()
         UpdateAuthControls()
 
         If Not String.IsNullOrEmpty(loadError) Then
@@ -25,10 +34,33 @@ Public Class DatabaseSettingsForm
         ElseIf Not DatabaseSettingsService.HasSavedSettings() Then
             lblTestStatus.ForeColor = Color.DimGray
             lblTestStatus.Text = "ยังไม่มีไฟล์ตั้งค่า — แสดงค่าเริ่มต้นของระบบ"
-        ElseIf Not settings.UseWindowsAuth AndAlso Not String.IsNullOrEmpty(_loadedProtectedPasswordBase64) Then
+        ElseIf IsSupabaseSelected() AndAlso Not String.IsNullOrEmpty(_loadedProtectedSupabaseKeyBase64) Then
+            lblTestStatus.ForeColor = Color.DimGray
+            lblTestStatus.Text = "มี Supabase API Key ที่บันทึกไว้แล้ว (เว้นว่างได้หากไม่ต้องการเปลี่ยน)"
+        ElseIf Not IsSupabaseSelected() AndAlso Not settings.UseWindowsAuth AndAlso Not String.IsNullOrEmpty(_loadedProtectedPasswordBase64) Then
             lblTestStatus.ForeColor = Color.DimGray
             lblTestStatus.Text = "มีรหัสผ่านที่บันทึกไว้แล้ว (เว้นว่างช่อง Password ได้หากไม่ต้องการเปลี่ยน)"
         End If
+    End Sub
+
+    Private Function IsSupabaseSelected() As Boolean
+        Return cmbProvider.SelectedIndex = 1
+    End Function
+
+    Private Sub UpdateProviderView()
+        Dim useSupabase As Boolean = IsSupabaseSelected()
+        grpConnection.Visible = Not useSupabase
+        grpSupabase.Visible = useSupabase
+
+        grpScript.Text = If(
+            useSupabase,
+            "สคริปต์สร้างตารางสำหรับ Supabase (วางใน SQL Editor แล้วกด Run)",
+            "สคริปต์สร้างฐานข้อมูลและตารางทั้งหมด (สำหรับรันใน SSMS เท่านั้น)")
+        txtSqlScript.Clear()
+    End Sub
+
+    Private Sub cmbProvider_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbProvider.SelectedIndexChanged
+        UpdateProviderView()
     End Sub
 
     Private Sub rbWindowsAuth_CheckedChanged(sender As Object, e As EventArgs) Handles rbWindowsAuth.CheckedChanged
@@ -52,17 +84,30 @@ Public Class DatabaseSettingsForm
 
     Private Function BuildSettingsFromInputs() As DatabaseSettings
         Return New DatabaseSettings With {
+            .Provider = If(IsSupabaseSelected(), DatabaseSettings.ProviderSupabase, DatabaseSettings.ProviderSqlServer),
             .Server = txtServer.Text.Trim(),
             .DatabaseName = txtDatabase.Text.Trim(),
             .UseWindowsAuth = rbWindowsAuth.Checked,
             .Username = If(rbSqlAuth.Checked, txtUsername.Text.Trim(), String.Empty),
             .ProtectedPasswordBase64 = If(rbSqlAuth.Checked AndAlso Not _loadedUseWindowsAuth,
                                           _loadedProtectedPasswordBase64,
-                                          String.Empty)
+                                          String.Empty),
+            .SupabaseUrl = txtSupabaseUrl.Text.Trim(),
+            .ProtectedSupabaseApiKeyBase64 = _loadedProtectedSupabaseKeyBase64
         }
     End Function
 
-    Private Function ResolvePasswordForAction() As String
+    Private Function ResolveSecretForAction() As String
+        If IsSupabaseSelected() Then
+            If Not String.IsNullOrWhiteSpace(txtSupabaseApiKey.Text) Then
+                Return txtSupabaseApiKey.Text.Trim()
+            End If
+            If Not String.IsNullOrEmpty(_loadedProtectedSupabaseKeyBase64) Then
+                Return DatabaseSettingsService.UnprotectPassword(_loadedProtectedSupabaseKeyBase64)
+            End If
+            Return String.Empty
+        End If
+
         If rbWindowsAuth.Checked Then
             Return Nothing
         End If
@@ -80,9 +125,15 @@ Public Class DatabaseSettingsForm
 
     Private Sub btnGenerateScript_Click(sender As Object, e As EventArgs) Handles btnGenerateScript.Click
         Try
-            txtSqlScript.Text = DatabaseSettingsService.GenerateSetupScript(txtDatabase.Text)
-            lblTestStatus.ForeColor = Color.DarkGreen
-            lblTestStatus.Text = "สร้างสคริปต์ SQL เรียบร้อยแล้ว (สำหรับนำไปรันใน SSMS)"
+            If IsSupabaseSelected() Then
+                txtSqlScript.Text = DatabaseSettingsService.GenerateSupabaseSetupScript()
+                lblTestStatus.ForeColor = Color.DarkGreen
+                lblTestStatus.Text = "สร้างสคริปต์ PostgreSQL สำหรับ Supabase เรียบร้อยแล้ว"
+            Else
+                txtSqlScript.Text = DatabaseSettingsService.GenerateSetupScript(txtDatabase.Text)
+                lblTestStatus.ForeColor = Color.DarkGreen
+                lblTestStatus.Text = "สร้างสคริปต์ SQL เรียบร้อยแล้ว (สำหรับนำไปรันใน SSMS)"
+            End If
         Catch ex As Exception
             MessageBox.Show(ex.Message,
                             "ไม่สามารถสร้างสคริปต์ได้",
@@ -102,7 +153,8 @@ Public Class DatabaseSettingsForm
 
         Try
             Clipboard.SetText(txtSqlScript.Text)
-            MessageBox.Show("คัดลอกสคริปต์ SQL ไปยังคลิปบอร์ดแล้ว สามารถนำไปวางและรันใน SSMS ได้เลย",
+            Dim targetApp As String = If(IsSupabaseSelected(), "Supabase SQL Editor", "SSMS")
+            MessageBox.Show($"คัดลอกสคริปต์ SQL ไปยังคลิปบอร์ดแล้ว สามารถนำไปวางและรันใน {targetApp} ได้เลย",
                             "คัดลอกสำเร็จ",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Information)
@@ -121,17 +173,18 @@ Public Class DatabaseSettingsForm
         lblTestStatus.Text = "กำลังทดสอบการเชื่อมต่อ..."
 
         Try
-            Dim settings As DatabaseSettings = BuildSettingsFromInputs()
-            Dim plainPassword As String = ResolvePasswordForAction()
+            Dim secret As String = ResolveSecretForAction()
+            Dim result As (Success As Boolean, Message As String)
 
-            Dim result = Await DatabaseSettingsService.TestConnectionAsync(settings, plainPassword)
-            If result.Success Then
-                lblTestStatus.ForeColor = Color.DarkGreen
-                lblTestStatus.Text = result.Message
+            If IsSupabaseSelected() Then
+                result = Await SupabaseClient.TestConnectionAsync(txtSupabaseUrl.Text, secret)
             Else
-                lblTestStatus.ForeColor = Color.Firebrick
-                lblTestStatus.Text = result.Message
+                Dim settings As DatabaseSettings = BuildSettingsFromInputs()
+                result = Await DatabaseSettingsService.TestConnectionAsync(settings, secret)
             End If
+
+            lblTestStatus.ForeColor = If(result.Success, Color.DarkGreen, Color.Firebrick)
+            lblTestStatus.Text = result.Message
 
         Catch ex As Exception
             lblTestStatus.ForeColor = Color.Firebrick
@@ -145,15 +198,20 @@ Public Class DatabaseSettingsForm
     Private Sub btnSave_Click(sender As Object, e As EventArgs) Handles btnSave.Click
         Try
             Dim settings As DatabaseSettings = BuildSettingsFromInputs()
-            Dim plainPassword As String = ResolvePasswordForAction()
+            Dim secret As String = ResolveSecretForAction()
 
-            DatabaseSettingsService.SaveSettings(settings, plainPassword)
-            _loadedUseWindowsAuth = settings.UseWindowsAuth
-            _loadedProtectedPasswordBase64 = If(settings.UseWindowsAuth,
-                                                String.Empty,
-                                                DatabaseSettingsService.ProtectPassword(plainPassword))
+            DatabaseSettingsService.SaveSettings(settings, secret)
 
-            MessageBox.Show("บันทึกการตั้งค่าฐานข้อมูลเรียบร้อยแล้ว โปรแกรมจะใช้ค่านี้สำหรับการเชื่อมต่อครั้งถัดไป",
+            If IsSupabaseSelected() Then
+                _loadedProtectedSupabaseKeyBase64 = DatabaseSettingsService.ProtectPassword(secret)
+            Else
+                _loadedUseWindowsAuth = settings.UseWindowsAuth
+                _loadedProtectedPasswordBase64 = If(settings.UseWindowsAuth,
+                                                    String.Empty,
+                                                    DatabaseSettingsService.ProtectPassword(secret))
+            End If
+
+            MessageBox.Show("บันทึกการตั้งค่าฐานข้อมูลเรียบร้อยแล้ว โปรแกรมจะใช้ค่านี้ทันที",
                             "บันทึกสำเร็จ",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Information)

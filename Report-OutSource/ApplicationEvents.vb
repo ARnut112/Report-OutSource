@@ -72,7 +72,7 @@ Namespace My
                 End If
 
                 Dim targetReportDate As Date = Date.Today.AddDays(matchedRule.ReportDayOffset)
-                Dim repository As New RepairReportRepository()
+                Dim repository As IRepairReportRepository = RepositoryFactory.CreateRepairReportRepository()
                 Dim reports As List(Of RepairReport) = repository.GetByDate(targetReportDate)
 
                 Dim result = Task.Run(

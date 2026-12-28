@@ -3,7 +3,7 @@ Imports Microsoft.Data.SqlClient
 
 Public Class MasterDataForm
 
-    Private ReadOnly _masterDataRepository As New MasterDataRepository()
+    Private ReadOnly _masterDataRepository As IMasterDataRepository = RepositoryFactory.CreateMasterDataRepository()
 
     <DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)>
     Public Property DataChanged As Boolean = False

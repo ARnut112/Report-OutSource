@@ -2,9 +2,9 @@
 Imports Microsoft.Data.SqlClient
 
 Public Class RepairReportRepository
+    Implements IRepairReportRepository
 
-
-    Public Sub Update(report As RepairReport)
+    Public Sub Update(report As RepairReport) Implements IRepairReportRepository.Update
         If report Is Nothing Then
             Throw New ArgumentNullException(NameOf(report), "ไม่พบข้อมูลรายการแจ้งซ่อม")
         End If
@@ -48,7 +48,7 @@ Public Class RepairReportRepository
         End Try
     End Sub
 
-    Public Function GetByDate(reportDate As Date) As List(Of RepairReport)
+    Public Function GetByDate(reportDate As Date) As List(Of RepairReport) Implements IRepairReportRepository.GetByDate
         Dim reports As New List(Of RepairReport)()
 
         Try
@@ -110,7 +110,7 @@ Public Class RepairReportRepository
         startDate As Date?,
         endDate As Date?,
         Optional department As String = Nothing,
-        Optional status As String = Nothing) As List(Of RepairReport)
+        Optional status As String = Nothing) As List(Of RepairReport) Implements IRepairReportRepository.GetByDateRange
 
         Dim reports As New List(Of RepairReport)()
         Dim sql As New System.Text.StringBuilder()
@@ -164,7 +164,7 @@ Public Class RepairReportRepository
         Return reports
     End Function
 
-    Public Sub Add(report As RepairReport)
+    Public Sub Add(report As RepairReport) Implements IRepairReportRepository.Add
         If report Is Nothing Then
             Throw New ArgumentNullException(NameOf(report), "ไม่พบข้อมูลรายการแจ้งซ่อม")
         End If
@@ -197,7 +197,7 @@ Public Class RepairReportRepository
         End Try
     End Sub
 
-    Public Sub Delete(repairReportId As Integer)
+    Public Sub Delete(repairReportId As Integer) Implements IRepairReportRepository.Delete
         If repairReportId <= 0 Then
             Throw New ArgumentOutOfRangeException(
                 NameOf(repairReportId), "รหัสรายการแจ้งซ่อมไม่ถูกต้อง")
