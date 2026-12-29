@@ -205,7 +205,7 @@ Partial Class DatabaseSettingsForm
         grpScript.Size = New Size(668, 240)
         grpScript.TabIndex = 1
         grpScript.TabStop = False
-        grpScript.Text = "สคริปต์สร้างฐานข้อมูลและตาราง dbo.RepairReports (สำหรับรันใน SSMS เท่านั้น)"
+        grpScript.Text = "สคริปต์สร้างฐานข้อมูลและตารางทั้งหมด (สำหรับรันใน SSMS เท่านั้น)"
         '
         ' btnGenerateScript
         '
@@ -275,7 +275,7 @@ Partial Class DatabaseSettingsForm
         '
         ' DatabaseSettingsForm
         '
-        AutoScaleDimensions = New SizeF(7F, 15F)
+        AutoScaleDimensions = New SizeF(7.0F, 15.0F)
         AutoScaleMode = AutoScaleMode.Font
         CancelButton = btnCancel
         ClientSize = New Size(700, 568)
@@ -321,4 +321,3 @@ Partial Class DatabaseSettingsForm
     Friend WithEvents btnCancel As Button
 
 End Class
-
