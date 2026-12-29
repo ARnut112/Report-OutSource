@@ -17,6 +17,8 @@ Partial Class DatabaseSettingsForm
 
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
+        lblProvider = New Label()
+        cmbProvider = New ComboBox()
         grpConnection = New GroupBox()
         lblServer = New Label()
         txtServer = New TextBox()
@@ -30,6 +32,12 @@ Partial Class DatabaseSettingsForm
         lblPassword = New Label()
         txtPassword = New TextBox()
         lblPasswordHint = New Label()
+        grpSupabase = New GroupBox()
+        lblSupabaseUrl = New Label()
+        txtSupabaseUrl = New TextBox()
+        lblSupabaseKey = New Label()
+        txtSupabaseApiKey = New TextBox()
+        lblSupabaseHint = New Label()
         btnTestConnection = New Button()
         lblTestStatus = New Label()
         grpScript = New GroupBox()
@@ -40,8 +48,30 @@ Partial Class DatabaseSettingsForm
         btnSave = New Button()
         btnCancel = New Button()
         grpConnection.SuspendLayout()
+        grpSupabase.SuspendLayout()
         grpScript.SuspendLayout()
         SuspendLayout()
+        '
+        ' lblProvider
+        '
+        lblProvider.AutoSize = True
+        lblProvider.Font = New Font("Segoe UI", 9.5F, FontStyle.Bold)
+        lblProvider.Location = New Point(16, 17)
+        lblProvider.Name = "lblProvider"
+        lblProvider.Size = New Size(84, 17)
+        lblProvider.TabIndex = 0
+        lblProvider.Text = "ชนิดฐานข้อมูล:"
+        '
+        ' cmbProvider
+        '
+        cmbProvider.DropDownStyle = ComboBoxStyle.DropDownList
+        cmbProvider.Font = New Font("Segoe UI", 9.5F)
+        cmbProvider.FormattingEnabled = True
+        cmbProvider.Items.AddRange(New Object() {"SQL Server (ในเครื่อง / LAN)", "Supabase (ออนไลน์ / Cloud)"})
+        cmbProvider.Location = New Point(112, 13)
+        cmbProvider.Name = "cmbProvider"
+        cmbProvider.Size = New Size(260, 25)
+        cmbProvider.TabIndex = 1
         '
         ' grpConnection
         '
@@ -57,12 +87,10 @@ Partial Class DatabaseSettingsForm
         grpConnection.Controls.Add(lblPassword)
         grpConnection.Controls.Add(txtPassword)
         grpConnection.Controls.Add(lblPasswordHint)
-        grpConnection.Controls.Add(btnTestConnection)
-        grpConnection.Controls.Add(lblTestStatus)
-        grpConnection.Location = New Point(16, 12)
+        grpConnection.Location = New Point(16, 48)
         grpConnection.Name = "grpConnection"
-        grpConnection.Size = New Size(668, 250)
-        grpConnection.TabIndex = 0
+        grpConnection.Size = New Size(668, 192)
+        grpConnection.TabIndex = 2
         grpConnection.TabStop = False
         grpConnection.Text = "การเชื่อมต่อ SQL Server"
         '
@@ -176,21 +204,80 @@ Partial Class DatabaseSettingsForm
         lblPasswordHint.TabIndex = 11
         lblPasswordHint.Text = "รหัสผ่านจะถูกเข้ารหัสด้วย Windows DPAPI"
         '
+        ' grpSupabase
+        '
+        grpSupabase.Controls.Add(lblSupabaseUrl)
+        grpSupabase.Controls.Add(txtSupabaseUrl)
+        grpSupabase.Controls.Add(lblSupabaseKey)
+        grpSupabase.Controls.Add(txtSupabaseApiKey)
+        grpSupabase.Controls.Add(lblSupabaseHint)
+        grpSupabase.Location = New Point(16, 48)
+        grpSupabase.Name = "grpSupabase"
+        grpSupabase.Size = New Size(668, 192)
+        grpSupabase.TabIndex = 3
+        grpSupabase.TabStop = False
+        grpSupabase.Text = "การเชื่อมต่อ Supabase (REST API / PostgreSQL ออนไลน์)"
+        grpSupabase.Visible = False
+        '
+        ' lblSupabaseUrl
+        '
+        lblSupabaseUrl.AutoSize = True
+        lblSupabaseUrl.Location = New Point(18, 36)
+        lblSupabaseUrl.Name = "lblSupabaseUrl"
+        lblSupabaseUrl.Size = New Size(75, 15)
+        lblSupabaseUrl.TabIndex = 0
+        lblSupabaseUrl.Text = "Project URL:"
+        '
+        ' txtSupabaseUrl
+        '
+        txtSupabaseUrl.Location = New Point(176, 33)
+        txtSupabaseUrl.Name = "txtSupabaseUrl"
+        txtSupabaseUrl.PlaceholderText = "https://xxxxxxxx.supabase.co"
+        txtSupabaseUrl.Size = New Size(470, 23)
+        txtSupabaseUrl.TabIndex = 1
+        '
+        ' lblSupabaseKey
+        '
+        lblSupabaseKey.AutoSize = True
+        lblSupabaseKey.Location = New Point(18, 76)
+        lblSupabaseKey.Name = "lblSupabaseKey"
+        lblSupabaseKey.Size = New Size(134, 15)
+        lblSupabaseKey.TabIndex = 2
+        lblSupabaseKey.Text = "API Key (anon / public):"
+        '
+        ' txtSupabaseApiKey
+        '
+        txtSupabaseApiKey.Location = New Point(176, 73)
+        txtSupabaseApiKey.Name = "txtSupabaseApiKey"
+        txtSupabaseApiKey.PlaceholderText = "วาง publishable / anon key (ห้ามใช้ service_role)"
+        txtSupabaseApiKey.Size = New Size(470, 23)
+        txtSupabaseApiKey.TabIndex = 3
+        txtSupabaseApiKey.UseSystemPasswordChar = True
+        '
+        ' lblSupabaseHint
+        '
+        lblSupabaseHint.ForeColor = Color.DimGray
+        lblSupabaseHint.Location = New Point(18, 118)
+        lblSupabaseHint.Name = "lblSupabaseHint"
+        lblSupabaseHint.Size = New Size(628, 52)
+        lblSupabaseHint.TabIndex = 4
+        lblSupabaseHint.Text = "วิธีหาค่า: เปิดโปรเจกต์บน supabase.com → Project Settings → API → คัดลอก Project URL และ Publishable / anon key (API Key จะถูกเข้ารหัสด้วย Windows DPAPI)"
+        '
         ' btnTestConnection
         '
-        btnTestConnection.Location = New Point(18, 200)
+        btnTestConnection.Location = New Point(16, 250)
         btnTestConnection.Name = "btnTestConnection"
         btnTestConnection.Size = New Size(146, 30)
-        btnTestConnection.TabIndex = 12
+        btnTestConnection.TabIndex = 4
         btnTestConnection.Text = "ทดสอบการเชื่อมต่อ"
         btnTestConnection.UseVisualStyleBackColor = True
         '
         ' lblTestStatus
         '
-        lblTestStatus.Location = New Point(176, 200)
+        lblTestStatus.Location = New Point(172, 248)
         lblTestStatus.Name = "lblTestStatus"
-        lblTestStatus.Size = New Size(470, 34)
-        lblTestStatus.TabIndex = 13
+        lblTestStatus.Size = New Size(512, 34)
+        lblTestStatus.TabIndex = 5
         lblTestStatus.Text = "ยังไม่ได้ทดสอบการเชื่อมต่อ"
         lblTestStatus.TextAlign = ContentAlignment.MiddleLeft
         '
@@ -200,12 +287,12 @@ Partial Class DatabaseSettingsForm
         grpScript.Controls.Add(btnGenerateScript)
         grpScript.Controls.Add(btnCopyScript)
         grpScript.Controls.Add(txtSqlScript)
-        grpScript.Location = New Point(16, 272)
+        grpScript.Location = New Point(16, 290)
         grpScript.Name = "grpScript"
-        grpScript.Size = New Size(668, 240)
-        grpScript.TabIndex = 1
+        grpScript.Size = New Size(668, 232)
+        grpScript.TabIndex = 6
         grpScript.TabStop = False
-        grpScript.Text = "สคริปต์สร้างฐานข้อมูลและตาราง dbo.RepairReports (สำหรับรันใน SSMS เท่านั้น)"
+        grpScript.Text = "สคริปต์สร้างฐานข้อมูลและตารางทั้งหมด"
         '
         ' btnGenerateScript
         '
@@ -234,7 +321,7 @@ Partial Class DatabaseSettingsForm
         txtSqlScript.Name = "txtSqlScript"
         txtSqlScript.ReadOnly = True
         txtSqlScript.ScrollBars = ScrollBars.Both
-        txtSqlScript.Size = New Size(632, 166)
+        txtSqlScript.Size = New Size(632, 158)
         txtSqlScript.TabIndex = 2
         txtSqlScript.WordWrap = False
         '
@@ -243,10 +330,10 @@ Partial Class DatabaseSettingsForm
         lblSettingsPath.Anchor = AnchorStyles.Bottom Or AnchorStyles.Left
         lblSettingsPath.AutoEllipsis = True
         lblSettingsPath.ForeColor = Color.DimGray
-        lblSettingsPath.Location = New Point(16, 526)
+        lblSettingsPath.Location = New Point(16, 536)
         lblSettingsPath.Name = "lblSettingsPath"
         lblSettingsPath.Size = New Size(424, 30)
-        lblSettingsPath.TabIndex = 2
+        lblSettingsPath.TabIndex = 7
         lblSettingsPath.Text = "ตำแหน่งไฟล์ตั้งค่า:"
         lblSettingsPath.TextAlign = ContentAlignment.MiddleLeft
         '
@@ -255,10 +342,10 @@ Partial Class DatabaseSettingsForm
         btnSave.Anchor = AnchorStyles.Bottom Or AnchorStyles.Right
         btnSave.BackColor = Color.DarkCyan
         btnSave.ForeColor = Color.White
-        btnSave.Location = New Point(448, 526)
+        btnSave.Location = New Point(448, 536)
         btnSave.Name = "btnSave"
         btnSave.Size = New Size(132, 30)
-        btnSave.TabIndex = 3
+        btnSave.TabIndex = 8
         btnSave.Text = "บันทึกการตั้งค่า"
         btnSave.UseVisualStyleBackColor = False
         '
@@ -266,24 +353,29 @@ Partial Class DatabaseSettingsForm
         '
         btnCancel.Anchor = AnchorStyles.Bottom Or AnchorStyles.Right
         btnCancel.DialogResult = DialogResult.Cancel
-        btnCancel.Location = New Point(590, 526)
+        btnCancel.Location = New Point(590, 536)
         btnCancel.Name = "btnCancel"
         btnCancel.Size = New Size(94, 30)
-        btnCancel.TabIndex = 4
+        btnCancel.TabIndex = 9
         btnCancel.Text = "ยกเลิก"
         btnCancel.UseVisualStyleBackColor = True
         '
         ' DatabaseSettingsForm
         '
-        AutoScaleDimensions = New SizeF(7F, 15F)
+        AutoScaleDimensions = New SizeF(7.0F, 15.0F)
         AutoScaleMode = AutoScaleMode.Font
         CancelButton = btnCancel
-        ClientSize = New Size(700, 568)
+        ClientSize = New Size(700, 578)
         Controls.Add(btnCancel)
         Controls.Add(btnSave)
         Controls.Add(lblSettingsPath)
         Controls.Add(grpScript)
+        Controls.Add(lblTestStatus)
+        Controls.Add(btnTestConnection)
+        Controls.Add(grpSupabase)
         Controls.Add(grpConnection)
+        Controls.Add(cmbProvider)
+        Controls.Add(lblProvider)
         FormBorderStyle = FormBorderStyle.FixedDialog
         MaximizeBox = False
         MinimizeBox = False
@@ -292,11 +384,16 @@ Partial Class DatabaseSettingsForm
         Text = "ตั้งค่าฐานข้อมูล"
         grpConnection.ResumeLayout(False)
         grpConnection.PerformLayout()
+        grpSupabase.ResumeLayout(False)
+        grpSupabase.PerformLayout()
         grpScript.ResumeLayout(False)
         grpScript.PerformLayout()
         ResumeLayout(False)
+        PerformLayout()
     End Sub
 
+    Friend WithEvents lblProvider As Label
+    Friend WithEvents cmbProvider As ComboBox
     Friend WithEvents grpConnection As GroupBox
     Friend WithEvents lblServer As Label
     Friend WithEvents txtServer As TextBox
@@ -310,6 +407,12 @@ Partial Class DatabaseSettingsForm
     Friend WithEvents lblPassword As Label
     Friend WithEvents txtPassword As TextBox
     Friend WithEvents lblPasswordHint As Label
+    Friend WithEvents grpSupabase As GroupBox
+    Friend WithEvents lblSupabaseUrl As Label
+    Friend WithEvents txtSupabaseUrl As TextBox
+    Friend WithEvents lblSupabaseKey As Label
+    Friend WithEvents txtSupabaseApiKey As TextBox
+    Friend WithEvents lblSupabaseHint As Label
     Friend WithEvents btnTestConnection As Button
     Friend WithEvents lblTestStatus As Label
     Friend WithEvents grpScript As GroupBox
@@ -321,4 +424,3 @@ Partial Class DatabaseSettingsForm
     Friend WithEvents btnCancel As Button
 
 End Class
-

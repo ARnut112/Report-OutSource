@@ -17,8 +17,8 @@ Public Class CsvExportService
             Using workbook As New XLWorkbook()
                 Dim sheet = workbook.Worksheets.Add("รายงานแจ้งซ่อม")
 
-                ' หัวรายงานรวมเซลล์ B2:H2
-                Dim titleRange = sheet.Range("B2:H2")
+                ' หัวรายงานรวมเซลล์ B2:I2
+                Dim titleRange = sheet.Range("B2:I2")
                 titleRange.Merge()
                 sheet.Cell("B2").Value = "รายงานแจ้งซ่อม"
                 titleRange.Style.Alignment.Horizontal =
@@ -32,14 +32,14 @@ Public Class CsvExportService
                 ' หัวคอลัมน์
                 Dim headers As String() = {
                     "วันที่", "เวลา", "แผนก", "เครื่อง",
-                    "อาการ", "เวลาที่ใช้", "วิธีแก้ไข"
+                    "อาการ", "เวลาที่ใช้", "วิธีแก้ไข", "สถานะ"
                 }
 
                 For columnIndex As Integer = 0 To headers.Length - 1
                     sheet.Cell(3, columnIndex + 2).Value = headers(columnIndex)
                 Next
 
-                Dim headerRange = sheet.Range("B3:H3")
+                Dim headerRange = sheet.Range("B3:I3")
                 headerRange.Style.Fill.BackgroundColor = XLColor.LightBlue
                 headerRange.Style.Alignment.Horizontal =
                     XLAlignmentHorizontalValues.Center
@@ -71,6 +71,7 @@ Public Class CsvExportService
                         sheet.Cell(row, 7).Value =
                             report.DurationMinutes.ToString() & " นาที"
                         sheet.Cell(row, 8).Value = If(report.Resolution, String.Empty)
+                        sheet.Cell(row, 9).Value = If(String.IsNullOrWhiteSpace(report.Status), "รับแจ้ง", report.Status)
 
                         row += 1
                     Next
@@ -78,7 +79,7 @@ Public Class CsvExportService
 
                 ' สร้างพื้นที่ตารางอย่างน้อย 10 แถวว่าง
                 Dim lastRow As Integer = Math.Max(row - 1, 13)
-                Dim tableRange = sheet.Range($"B4:H{lastRow}")
+                Dim tableRange = sheet.Range($"B4:I{lastRow}")
 
                 tableRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin
                 tableRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin
@@ -95,6 +96,7 @@ Public Class CsvExportService
                 sheet.Column("F").Width = 48
                 sheet.Column("G").Width = 12
                 sheet.Column("H").Width = 32
+                sheet.Column("I").Width = 16
 
                 ' ให้แถวที่มีข้อมูลสูงพอสำหรับข้อความที่ตัดหลายบรรทัด
                 For rowIndex As Integer = 4 To row - 1

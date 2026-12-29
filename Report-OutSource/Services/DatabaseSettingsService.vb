@@ -57,8 +57,14 @@ Public Class DatabaseSettingsService
                 loaded.DatabaseName = DatabaseSettings.DefaultDatabaseName
             End If
 
+            loaded.Provider = If(
+                String.Equals(loaded.Provider, DatabaseSettings.ProviderSupabase, StringComparison.OrdinalIgnoreCase),
+                DatabaseSettings.ProviderSupabase,
+                DatabaseSettings.ProviderSqlServer)
             loaded.Username = If(loaded.Username, String.Empty)
             loaded.ProtectedPasswordBase64 = If(loaded.ProtectedPasswordBase64, String.Empty)
+            loaded.SupabaseUrl = If(loaded.SupabaseUrl, String.Empty).Trim()
+            loaded.ProtectedSupabaseApiKeyBase64 = If(loaded.ProtectedSupabaseApiKeyBase64, String.Empty)
             Return loaded
 
         Catch ex As Exception
@@ -82,30 +88,43 @@ Public Class DatabaseSettingsService
             Throw New ArgumentNullException(NameOf(settings))
         End If
 
-        Dim server As String = If(settings.Server, String.Empty).Trim()
-        Dim databaseName As String = If(settings.DatabaseName, String.Empty).Trim()
-
-        ValidateServerName(server)
-        ValidateDatabaseName(databaseName)
+        Dim provider As String = If(
+            String.Equals(settings.Provider, DatabaseSettings.ProviderSupabase, StringComparison.OrdinalIgnoreCase),
+            DatabaseSettings.ProviderSupabase,
+            DatabaseSettings.ProviderSqlServer)
 
         Dim toSave As New DatabaseSettings With {
-            .Server = server,
-            .DatabaseName = databaseName,
+            .Provider = provider,
+            .Server = If(settings.Server, DatabaseSettings.DefaultServer).Trim(),
+            .DatabaseName = If(settings.DatabaseName, DatabaseSettings.DefaultDatabaseName).Trim(),
             .UseWindowsAuth = settings.UseWindowsAuth,
             .Username = If(settings.UseWindowsAuth, String.Empty, If(settings.Username, String.Empty).Trim()),
-            .ProtectedPasswordBase64 = String.Empty
+            .ProtectedPasswordBase64 = String.Empty,
+            .SupabaseUrl = If(settings.SupabaseUrl, String.Empty).Trim(),
+            .ProtectedSupabaseApiKeyBase64 = If(settings.ProtectedSupabaseApiKeyBase64, String.Empty)
         }
 
-        If Not toSave.UseWindowsAuth Then
-            If String.IsNullOrWhiteSpace(toSave.Username) Then
-                Throw New ArgumentException("กรุณากรอก Username สำหรับ SQL Server Authentication")
+        If provider = DatabaseSettings.ProviderSupabase Then
+            toSave.SupabaseUrl = SupabaseClient.NormalizeBaseUrl(toSave.SupabaseUrl)
+            If String.IsNullOrWhiteSpace(plainPassword) Then
+                Throw New ArgumentException("กรุณากรอก Supabase API Key (anon / publishable key)")
             End If
+            toSave.ProtectedSupabaseApiKeyBase64 = ProtectPassword(plainPassword.Trim())
+        Else
+            ValidateServerName(toSave.Server)
+            ValidateDatabaseName(toSave.DatabaseName)
 
-            If String.IsNullOrEmpty(plainPassword) Then
-                Throw New ArgumentException("กรุณากรอก Password สำหรับ SQL Server Authentication")
+            If Not toSave.UseWindowsAuth Then
+                If String.IsNullOrWhiteSpace(toSave.Username) Then
+                    Throw New ArgumentException("กรุณากรอก Username สำหรับ SQL Server Authentication")
+                End If
+
+                If String.IsNullOrEmpty(plainPassword) Then
+                    Throw New ArgumentException("กรุณากรอก Password สำหรับ SQL Server Authentication")
+                End If
+
+                toSave.ProtectedPasswordBase64 = ProtectPassword(plainPassword)
             End If
-
-            toSave.ProtectedPasswordBase64 = ProtectPassword(plainPassword)
         End If
 
         Dim targetPath As String = SettingsFilePath
@@ -118,6 +137,7 @@ Public Class DatabaseSettingsService
         Dim json As String = JsonSerializer.Serialize(toSave, JsonOptions)
         File.WriteAllText(tempPath, json, Encoding.UTF8)
         File.Move(tempPath, targetPath, overwrite:=True)
+        DbConnection.InvalidateCache()
     End Sub
 
     Public Shared Function ProtectPassword(plainPassword As String) As String
@@ -317,10 +337,31 @@ Public Class DatabaseSettingsService
         sb.AppendLine("        Symptom         NVARCHAR(1000)    NOT NULL,")
         sb.AppendLine("        DurationMinutes INT               NOT NULL,")
         sb.AppendLine("        Resolution      NVARCHAR(1000)    NOT NULL,")
+        sb.AppendLine("        Status          NVARCHAR(50)      NOT NULL CONSTRAINT DF_RepairReports_Status DEFAULT (N'รับแจ้ง'),")
         sb.AppendLine("        CreatedAt       DATETIME2(0)      NOT NULL CONSTRAINT DF_RepairReports_CreatedAt DEFAULT (SYSDATETIME()),")
         sb.AppendLine("        CONSTRAINT PK_RepairReports PRIMARY KEY CLUSTERED (RepairReportId),")
-        sb.AppendLine("        CONSTRAINT CK_RepairReports_DurationMinutes CHECK (DurationMinutes >= 0 AND DurationMinutes <= 1440)")
+        sb.AppendLine("        CONSTRAINT CK_RepairReports_DurationMinutes CHECK (DurationMinutes >= 0 AND DurationMinutes <= 1440),")
+        sb.AppendLine("        CONSTRAINT CK_RepairReports_Status CHECK (Status IN (N'รับแจ้ง', N'ตรวจสอบ', N'รอซ่อม', N'กำลังซ่อม', N'เสร็จสิ้น'))")
         sb.AppendLine("    );")
+        sb.AppendLine("END;")
+        sb.AppendLine("GO")
+        sb.AppendLine()
+        sb.AppendLine("IF COL_LENGTH(N'dbo.RepairReports', N'Status') IS NULL")
+        sb.AppendLine("BEGIN")
+        sb.AppendLine("    ALTER TABLE dbo.RepairReports")
+        sb.AppendLine("        ADD Status NVARCHAR(50) NOT NULL CONSTRAINT DF_RepairReports_Status DEFAULT (N'รับแจ้ง');")
+        sb.AppendLine("END;")
+        sb.AppendLine("GO")
+        sb.AppendLine()
+        sb.AppendLine("IF NOT EXISTS (")
+        sb.AppendLine("    SELECT 1 FROM sys.check_constraints")
+        sb.AppendLine("    WHERE name = N'CK_RepairReports_Status'")
+        sb.AppendLine("      AND parent_object_id = OBJECT_ID(N'dbo.RepairReports')")
+        sb.AppendLine(")")
+        sb.AppendLine("BEGIN")
+        sb.AppendLine("    ALTER TABLE dbo.RepairReports")
+        sb.AppendLine("        ADD CONSTRAINT CK_RepairReports_Status")
+        sb.AppendLine("            CHECK (Status IN (N'รับแจ้ง', N'ตรวจสอบ', N'รอซ่อม', N'กำลังซ่อม', N'เสร็จสิ้น'));")
         sb.AppendLine("END;")
         sb.AppendLine("GO")
         sb.AppendLine()
@@ -335,7 +376,143 @@ Public Class DatabaseSettingsService
         sb.AppendLine("        ON dbo.RepairReports (ReportDate, ReportTime, RepairReportId);")
         sb.AppendLine("END;")
         sb.AppendLine("GO")
+        sb.AppendLine()
+        sb.AppendLine("IF OBJECT_ID(N'dbo.Departments', N'U') IS NULL")
+        sb.AppendLine("BEGIN")
+        sb.AppendLine("    CREATE TABLE dbo.Departments")
+        sb.AppendLine("    (")
+        sb.AppendLine("        DepartmentId   INT IDENTITY(1,1) NOT NULL,")
+        sb.AppendLine("        DepartmentName NVARCHAR(100)     NOT NULL,")
+        sb.AppendLine("        CONSTRAINT PK_Departments PRIMARY KEY CLUSTERED (DepartmentId),")
+        sb.AppendLine("        CONSTRAINT UQ_Departments_DepartmentName UNIQUE (DepartmentName)")
+        sb.AppendLine("    );")
+        sb.AppendLine("END;")
+        sb.AppendLine("GO")
+        sb.AppendLine()
+        sb.AppendLine("IF OBJECT_ID(N'dbo.Machines', N'U') IS NULL")
+        sb.AppendLine("BEGIN")
+        sb.AppendLine("    CREATE TABLE dbo.Machines")
+        sb.AppendLine("    (")
+        sb.AppendLine("        MachineId    INT IDENTITY(1,1) NOT NULL,")
+        sb.AppendLine("        DepartmentId INT               NOT NULL,")
+        sb.AppendLine("        MachineName  NVARCHAR(100)     NOT NULL,")
+        sb.AppendLine("        CONSTRAINT PK_Machines PRIMARY KEY CLUSTERED (MachineId),")
+        sb.AppendLine("        CONSTRAINT FK_Machines_Departments FOREIGN KEY (DepartmentId)")
+        sb.AppendLine("            REFERENCES dbo.Departments (DepartmentId) ON DELETE CASCADE,")
+        sb.AppendLine("        CONSTRAINT UQ_Machines_DepartmentId_MachineName UNIQUE (DepartmentId, MachineName)")
+        sb.AppendLine("    );")
+        sb.AppendLine("END;")
+        sb.AppendLine("GO")
+        sb.AppendLine()
+        sb.AppendLine("IF OBJECT_ID(N'dbo.RepairStatuses', N'U') IS NULL")
+        sb.AppendLine("BEGIN")
+        sb.AppendLine("    CREATE TABLE dbo.RepairStatuses")
+        sb.AppendLine("    (")
+        sb.AppendLine("        StatusId   INT IDENTITY(1,1) NOT NULL,")
+        sb.AppendLine("        StatusName NVARCHAR(50)      NOT NULL,")
+        sb.AppendLine("        SortOrder  INT               NOT NULL CONSTRAINT DF_RepairStatuses_SortOrder DEFAULT (0),")
+        sb.AppendLine("        CONSTRAINT PK_RepairStatuses PRIMARY KEY CLUSTERED (StatusId),")
+        sb.AppendLine("        CONSTRAINT UQ_RepairStatuses_StatusName UNIQUE (StatusName)")
+        sb.AppendLine("    );")
+        sb.AppendLine("END;")
+        sb.AppendLine("GO")
+        sb.AppendLine()
+        sb.AppendLine("IF NOT EXISTS (SELECT 1 FROM dbo.RepairStatuses WHERE StatusName = N'รับแจ้ง')")
+        sb.AppendLine("    INSERT INTO dbo.RepairStatuses (StatusName, SortOrder) VALUES (N'รับแจ้ง', 1);")
+        sb.AppendLine("IF NOT EXISTS (SELECT 1 FROM dbo.RepairStatuses WHERE StatusName = N'ตรวจสอบ')")
+        sb.AppendLine("    INSERT INTO dbo.RepairStatuses (StatusName, SortOrder) VALUES (N'ตรวจสอบ', 2);")
+        sb.AppendLine("IF NOT EXISTS (SELECT 1 FROM dbo.RepairStatuses WHERE StatusName = N'รอซ่อม')")
+        sb.AppendLine("    INSERT INTO dbo.RepairStatuses (StatusName, SortOrder) VALUES (N'รอซ่อม', 3);")
+        sb.AppendLine("IF NOT EXISTS (SELECT 1 FROM dbo.RepairStatuses WHERE StatusName = N'กำลังซ่อม')")
+        sb.AppendLine("    INSERT INTO dbo.RepairStatuses (StatusName, SortOrder) VALUES (N'กำลังซ่อม', 4);")
+        sb.AppendLine("IF NOT EXISTS (SELECT 1 FROM dbo.RepairStatuses WHERE StatusName = N'เสร็จสิ้น')")
+        sb.AppendLine("    INSERT INTO dbo.RepairStatuses (StatusName, SortOrder) VALUES (N'เสร็จสิ้น', 5);")
+        sb.AppendLine("GO")
 
+        Return sb.ToString()
+    End Function
+
+    Public Shared Function GenerateSupabaseSetupScript() As String
+        Dim sb As New StringBuilder()
+        sb.AppendLine("-- สคริปต์ PostgreSQL สำหรับนำไปวางใน Supabase → SQL Editor แล้วกด Run")
+        sb.AppendLine("-- ใช้สร้างตารางทั้ง 4 ตารางและเพิ่มสถานะเริ่มต้น 5 ค่า")
+        sb.AppendLine()
+        sb.AppendLine("CREATE TABLE IF NOT EXISTS public.repair_reports (")
+        sb.AppendLine("    repair_report_id INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,")
+        sb.AppendLine("    report_date      DATE NOT NULL,")
+        sb.AppendLine("    report_time      TIME NOT NULL,")
+        sb.AppendLine("    department       VARCHAR(100) NOT NULL,")
+        sb.AppendLine("    machine          VARCHAR(100) NOT NULL,")
+        sb.AppendLine("    symptom          VARCHAR(1000) NOT NULL,")
+        sb.AppendLine("    duration_minutes INT NOT NULL CHECK (duration_minutes >= 0 AND duration_minutes <= 1440),")
+        sb.AppendLine("    resolution       VARCHAR(1000) NOT NULL,")
+        sb.AppendLine("    status           VARCHAR(50) NOT NULL DEFAULT 'รับแจ้ง'")
+        sb.AppendLine("                     CHECK (status IN ('รับแจ้ง', 'ตรวจสอบ', 'รอซ่อม', 'กำลังซ่อม', 'เสร็จสิ้น')),")
+        sb.AppendLine("    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+        sb.AppendLine(");")
+        sb.AppendLine()
+        sb.AppendLine("CREATE INDEX IF NOT EXISTS ix_repair_reports_report_date")
+        sb.AppendLine("    ON public.repair_reports (report_date, report_time, repair_report_id);")
+        sb.AppendLine()
+        sb.AppendLine("CREATE TABLE IF NOT EXISTS public.departments (")
+        sb.AppendLine("    department_id   INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,")
+        sb.AppendLine("    department_name VARCHAR(100) NOT NULL UNIQUE")
+        sb.AppendLine(");")
+        sb.AppendLine()
+        sb.AppendLine("CREATE TABLE IF NOT EXISTS public.machines (")
+        sb.AppendLine("    machine_id    INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,")
+        sb.AppendLine("    department_id INT NOT NULL REFERENCES public.departments (department_id) ON DELETE CASCADE,")
+        sb.AppendLine("    machine_name  VARCHAR(100) NOT NULL,")
+        sb.AppendLine("    UNIQUE (department_id, machine_name)")
+        sb.AppendLine(");")
+        sb.AppendLine()
+        sb.AppendLine("CREATE TABLE IF NOT EXISTS public.repair_statuses (")
+        sb.AppendLine("    status_id   INT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,")
+        sb.AppendLine("    status_name VARCHAR(50) NOT NULL UNIQUE,")
+        sb.AppendLine("    sort_order  INT NOT NULL DEFAULT 0")
+        sb.AppendLine(");")
+        sb.AppendLine()
+        sb.AppendLine("INSERT INTO public.repair_statuses (status_name, sort_order) VALUES")
+        sb.AppendLine("    ('รับแจ้ง', 1),")
+        sb.AppendLine("    ('ตรวจสอบ', 2),")
+        sb.AppendLine("    ('รอซ่อม', 3),")
+        sb.AppendLine("    ('กำลังซ่อม', 4),")
+        sb.AppendLine("    ('เสร็จสิ้น', 5)")
+        sb.AppendLine("ON CONFLICT (status_name) DO NOTHING;")
+        sb.AppendLine()
+        sb.AppendLine("-- กำหนดสิทธิ์ให้ role anon เข้าถึงตารางและ sequence ผ่าน REST API (Publishable / anon key)")
+        sb.AppendLine("GRANT USAGE ON SCHEMA public TO anon;")
+        sb.AppendLine("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE")
+        sb.AppendLine("    public.repair_reports,")
+        sb.AppendLine("    public.departments,")
+        sb.AppendLine("    public.machines,")
+        sb.AppendLine("    public.repair_statuses")
+        sb.AppendLine("TO anon;")
+        sb.AppendLine("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon;")
+        sb.AppendLine()
+        sb.AppendLine("-- เปิด Row Level Security (RLS) และสร้าง Policy สำหรับใช้งานผ่านโปรแกรม")
+        sb.AppendLine("ALTER TABLE public.repair_reports ENABLE ROW LEVEL SECURITY;")
+        sb.AppendLine("ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;")
+        sb.AppendLine("ALTER TABLE public.machines ENABLE ROW LEVEL SECURITY;")
+        sb.AppendLine("ALTER TABLE public.repair_statuses ENABLE ROW LEVEL SECURITY;")
+        sb.AppendLine()
+        sb.AppendLine("DROP POLICY IF EXISTS ""allow_anon_all_repair_reports"" ON public.repair_reports;")
+        sb.AppendLine("CREATE POLICY ""allow_anon_all_repair_reports""")
+        sb.AppendLine("    ON public.repair_reports FOR ALL TO anon USING (true) WITH CHECK (true);")
+        sb.AppendLine()
+        sb.AppendLine("DROP POLICY IF EXISTS ""allow_anon_all_departments"" ON public.departments;")
+        sb.AppendLine("CREATE POLICY ""allow_anon_all_departments""")
+        sb.AppendLine("    ON public.departments FOR ALL TO anon USING (true) WITH CHECK (true);")
+        sb.AppendLine()
+        sb.AppendLine("DROP POLICY IF EXISTS ""allow_anon_all_machines"" ON public.machines;")
+        sb.AppendLine("CREATE POLICY ""allow_anon_all_machines""")
+        sb.AppendLine("    ON public.machines FOR ALL TO anon USING (true) WITH CHECK (true);")
+        sb.AppendLine()
+        sb.AppendLine("DROP POLICY IF EXISTS ""allow_anon_read_statuses"" ON public.repair_statuses;")
+        sb.AppendLine("CREATE POLICY ""allow_anon_read_statuses""")
+        sb.AppendLine("    ON public.repair_statuses FOR SELECT TO anon USING (true);")
+        sb.AppendLine()
+        sb.AppendLine("-- หมายเหตุ: หากนำไปใช้งานจริงกับหลายองค์กร แนะนำให้ปรับ Policy ให้ผูกกับ Supabase Auth หรือแยก Project ของแต่ละองค์กร")
         Return sb.ToString()
     End Function
 
